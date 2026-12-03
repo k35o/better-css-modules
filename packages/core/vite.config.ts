@@ -1,3 +1,4 @@
+import { dts } from "../../scripts/dts.ts";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
@@ -22,7 +23,7 @@ export default defineConfig({
       index: "src/index.ts",
       internal: "src/internal.ts",
     },
-    dts: true,
+    dts,
     format: ["esm"],
     deps: {
       // oxc-walker ships ESM only; loaders that require() their way through the

@@ -1,3 +1,4 @@
+import { dts } from "../../scripts/dts.ts";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
@@ -18,7 +19,7 @@ export default defineConfig({
     entry: {
       index: "src/index.ts",
     },
-    dts: true,
+    dts,
     format: ["esm"],
     deps: {
       // The shared plugin factory is a private workspace package, so it cannot be
