@@ -437,7 +437,7 @@ export const tsCases: TsCase[] = [
     unused: [],
   },
   {
-    name: "node-modules-and-out-dir-are-ignored",
+    name: "node-modules-and-declaration-files-are-ignored",
     files: {
       "a.module.css": `.a { color: red; }`,
       "a.tsx": `import styles from './a.module.css';\nexport const A = () => <div className={styles.a} />;`,

@@ -207,10 +207,6 @@ if (
 ) {
   problems.push(`better-css-modules --version printed "${version}"`);
 }
-run(bin, ["generate"], cli);
-if (!fs.existsSync(path.join(cli, "__generated__/src/card.module.css.d.ts"))) {
-  problems.push("better-css-modules generate wrote no .d.ts");
-}
 run(bin, ["check"], cli);
 node(
   cli,
@@ -219,20 +215,18 @@ import * as core from "@better-css-modules/core";
 import * as internal from "@better-css-modules/core/internal";
 
 assert.equal(typeof core.check, "function");
-assert.equal(typeof internal.generateAndPrint, "function");
+assert.equal(typeof internal.createLayerWrapper, "function");
 `,
 );
 typeCheck(
   cli,
-  `import { check, generate, loadConfig, type Diagnostic } from "@better-css-modules/core";
-import { createLayerWrapper, generateAndPrint } from "@better-css-modules/core/internal";
+  `import { check, loadConfig, type Diagnostic } from "@better-css-modules/core";
+import { createLayerWrapper } from "@better-css-modules/core/internal";
 
 const config = await loadConfig({ config: "better-css-modules.config.mjs" });
-const { files }: { files: string[] } = await generate(config);
 const diagnostics: Diagnostic[] = (await check(config)).diagnostics;
-await generateAndPrint(config);
 createLayerWrapper(config);
-export { files, diagnostics };
+export { diagnostics };
 `,
 );
 
