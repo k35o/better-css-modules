@@ -63,6 +63,13 @@ function configFile(cwd: string): string | null {
   return null;
 }
 
+export function nearestConfigFile(dir: string): string | null {
+  for (let current = path.resolve(dir); ; current = path.dirname(current)) {
+    const file = configFile(current);
+    if (file !== null || path.dirname(current) === current) return file;
+  }
+}
+
 /**
  * Load the config file `config` names, or the one in `cwd` when it names none,
  * and resolve it. Without a config file the defaults apply, rooted at `cwd`.

@@ -55,6 +55,16 @@
     "postcss-modules": "9.0.1",
     "typescript": "7.1.0-beta"
   },
+  "typescript": {
+    "contentMapper": {
+      "compilerOptions": [],
+      "dynamicConfig": true,
+      "exec": [
+        "node",
+        "dist/mapper.mjs"
+      ]
+    }
+  },
   "engines": {
     "node": ">=24"
   }

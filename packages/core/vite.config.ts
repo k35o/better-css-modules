@@ -22,6 +22,7 @@ export default defineConfig({
     entry: {
       index: "src/index.ts",
       internal: "src/internal.ts",
+      mapper: "src/mapper.ts",
     },
     dts,
     format: ["esm"],
