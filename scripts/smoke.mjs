@@ -139,8 +139,29 @@ function writeProject(project) {
   write(
     project,
     "src/card.ts",
-    'import styles from "./card.module.css";\n\nexport const card = styles.card;\n',
+    'import styles from "./card.module.css";\n\nexport const card: string = styles.card;\n',
   );
+  write(
+    project,
+    "tsconfig.json",
+    JSON.stringify({
+      compilerOptions: { strict: true, module: "preserve", target: "es2023", noEmit: true },
+      include: ["src"],
+      contentMappers: [{ package: "@better-css-modules/core", extensions: [".module.css"] }],
+    }),
+  );
+}
+
+function typeCheckSources(project) {
+  try {
+    run(
+      path.join(project, "node_modules/.bin/tsc"),
+      ["-p", "tsconfig.json", "--runExternalCode"],
+      project,
+    );
+  } catch {
+    problems.push(`tsc --runExternalCode in the ${path.basename(project)} project failed`);
+  }
 }
 
 /** Type-check `source` as a consumer would, under strict and nodenext. */
@@ -148,7 +169,7 @@ function typeCheck(project, source, { skipLibCheck = false } = {}) {
   write(project, "consumer.ts", source);
   write(
     project,
-    "tsconfig.json",
+    "tsconfig.consumer.json",
     JSON.stringify({
       compilerOptions: {
         strict: true,
@@ -163,7 +184,7 @@ function typeCheck(project, source, { skipLibCheck = false } = {}) {
     }),
   );
   try {
-    run(path.join(project, "node_modules/.bin/tsc"), ["-p", "tsconfig.json"], project);
+    run(path.join(project, "node_modules/.bin/tsc"), ["-p", "tsconfig.consumer.json"], project);
   } catch {
     problems.push(`tsc in the ${path.basename(project)} project failed`);
   }
@@ -178,6 +199,7 @@ function node(project, source) {
 // 3. Run the CLI, import every entry of core and type-check code that uses it.
 const cli = install("cli");
 writeProject(cli);
+typeCheckSources(cli);
 const bin = path.join(cli, "node_modules/.bin/better-css-modules");
 const version = run(bin, ["--version"], cli).trim();
 if (

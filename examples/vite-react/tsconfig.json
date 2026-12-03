@@ -7,8 +7,13 @@
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "noEmit": true,
-    "rootDirs": [".", "./__generated__"]
+    "noEmit": true
   },
-  "include": ["better-css-modules.config.ts", "vite.config.ts", "src", "tests", "__generated__"]
+  "include": ["better-css-modules.config.ts", "vite.config.ts", "src", "tests"],
+  "contentMappers": [
+    {
+      "package": "@better-css-modules/core",
+      "extensions": [".module.css"]
+    }
+  ]
 }

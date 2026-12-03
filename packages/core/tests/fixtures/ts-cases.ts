@@ -43,7 +43,6 @@ export const tsCases: TsCase[] = [
       "a.tsx": `import styles from './a.module.css';\nexport const A = ({ size }: { size: 'sm' | 'md' | 'lg' }) => <div className={styles[size]} />;`,
     },
     unused: [],
-    unanalyzable: true,
   },
   {
     name: "dynamic-access-through-cast",
@@ -178,8 +177,7 @@ export const tsCases: TsCase[] = [
       "index.ts": `import styles from './a.module.css';\nexport { styles };`,
       "user.tsx": `import { styles } from './index';\nexport const A = () => <div className={styles.a} />;`,
     },
-    unused: [],
-    unanalyzable: true,
+    unused: ["a.module.css:b"],
   },
   {
     name: "export-default-of-a-local-binding",
@@ -188,8 +186,7 @@ export const tsCases: TsCase[] = [
       "index.ts": `import styles from './a.module.css';\nexport default styles;`,
       "user.tsx": `import styles from './index';\nexport const A = () => <div className={styles.a} />;`,
     },
-    unused: [],
-    unanalyzable: true,
+    unused: ["a.module.css:b"],
   },
   {
     name: "re-export-through-barrel-of-barrels",
@@ -199,8 +196,7 @@ export const tsCases: TsCase[] = [
       "index.ts": `export { styles } from './inner';`,
       "user.tsx": `import { styles } from './index';\nexport const A = () => <div className={styles.a} />;`,
     },
-    unused: [],
-    unanalyzable: true,
+    unused: ["a.module.css:b"],
   },
   {
     name: "namespace-import-of-barrel",
@@ -209,8 +205,7 @@ export const tsCases: TsCase[] = [
       "index.ts": `export { default as styles } from './a.module.css';`,
       "user.tsx": `import * as ui from './index';\nexport const A = () => <div className={ui.styles.a} />;`,
     },
-    unused: [],
-    unanalyzable: true,
+    unused: ["a.module.css:b"],
   },
   {
     name: "re-export-wholesale",
@@ -227,8 +222,7 @@ export const tsCases: TsCase[] = [
       "a.module.css": `.a { color: red; }`,
       "index.ts": `export * as styles from './a.module.css';`,
     },
-    unused: [],
-    unanalyzable: true,
+    unused: ["a.module.css:a"],
   },
   {
     name: "namespace-import",
@@ -262,8 +256,7 @@ export const tsCases: TsCase[] = [
       "a.module.css": `.a { color: red; } .b { color: red; }`,
       "a.tsx": `import * as s from './a.module.css';\nconst { default: styles } = s;\nexport const A = () => <div className={styles.a} />;`,
     },
-    unused: [],
-    unanalyzable: true,
+    unused: ["a.module.css:b"],
   },
   {
     name: "named-import",
@@ -442,7 +435,6 @@ export const tsCases: TsCase[] = [
       "a.tsx": `import styles from './a.module.css';\nexport const A = () => <div className={styles.a} />\nconst broken = ;`,
     },
     unused: [],
-    unanalyzable: true,
   },
   {
     name: "node-modules-and-out-dir-are-ignored",
@@ -456,7 +448,7 @@ export const tsCases: TsCase[] = [
     unused: [],
   },
   {
-    name: "build-output-directories-are-ignored",
+    name: "javascript-outside-the-program-is-not-read",
     files: {
       "a.module.css": `.a { color: red; } .b { color: red; }`,
       "src/a.tsx": `import styles from '../a.module.css';\nexport const A = () => <div className={styles.a} />;`,

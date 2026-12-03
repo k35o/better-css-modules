@@ -58,7 +58,12 @@ describe("defineConfig", () => {
 describe("loadConfig", () => {
   it("fills in the defaults, rooted at the cwd, when there is no config file", async () => {
     const dir = await project({});
-    expect(await loadConfig({ cwd: dir })).toEqual({ root: dir, file: null, ...DEFAULTS });
+    expect(await loadConfig({ cwd: dir })).toEqual({
+      root: dir,
+      file: null,
+      ...DEFAULTS,
+      tsconfig: path.join(dir, "tsconfig.json"),
+    });
   });
 
   it("fills in what the config file leaves out, rooted at the file's directory", async () => {
@@ -67,6 +72,7 @@ describe("loadConfig", () => {
       root: dir,
       file: path.join(dir, CONFIG),
       ...DEFAULTS,
+      tsconfig: path.join(dir, "tsconfig.json"),
       outDir: "types",
       layer: "components",
     });
@@ -80,6 +86,7 @@ describe("loadConfig", () => {
       root: dir,
       file: path.join(dir, CONFIG),
       ...DEFAULTS,
+      tsconfig: path.join(dir, "tsconfig.json"),
     });
   });
 
@@ -198,6 +205,7 @@ describe("loadConfig", () => {
       ["globalCss", '"./src/global.css"', "an array of strings"],
       ["outDir", "null", "a string"],
       ["layer", "1", "a string"],
+      ["tsconfig", "true", "a string"],
       ["silent", '"yes"', "a boolean"],
       ["namedExports", "1", "a boolean"],
     ])("when %s is %s", async (key, value, expected) => {
@@ -244,6 +252,14 @@ describe("resolveConfig", () => {
     expect(resolve).toThrow(
       `"${key}" pattern "${pattern}" must be relative to the project root /project, without ".."`,
     );
+  });
+
+  it.each([
+    [undefined, "/project/tsconfig.json"],
+    ["tsconfig.app.json", "/project/tsconfig.app.json"],
+    ["../tsconfig.json", "/tsconfig.json"],
+  ])("resolves the tsconfig %s against the root", (tsconfig, expected) => {
+    expect(resolveConfig({ tsconfig }, "/project").tsconfig).toBe(expected);
   });
 
   it("takes an absolute outDir inside the root relative to it", () => {

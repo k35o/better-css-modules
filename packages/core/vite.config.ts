@@ -26,12 +26,6 @@ export default defineConfig({
     },
     dts,
     format: ["esm"],
-    deps: {
-      // oxc-walker ships ESM only; loaders that require() their way through the
-      // dependency graph (Next.js reading next.config.ts) cannot load it, so it
-      // travels inside this bundle instead.
-      alwaysBundle: ["oxc-walker"],
-    },
   },
   test: {},
 });

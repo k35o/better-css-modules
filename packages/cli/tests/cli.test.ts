@@ -4,13 +4,14 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { useContentMapper } from "../../core/tests/fixtures/typescript.js";
 import pkg from "../package.json" with { type: "json" };
 
 // The bin as it is installed, so the tests cover the wiring users run.
 const BIN = fileURLToPath(new URL("../bin/better-css-modules.mjs", import.meta.url));
 const created: string[] = [];
 
-async function project(files: Record<string, string>): Promise<string> {
+async function project(files: Record<string, string>, { app = "." } = {}): Promise<string> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "bcm-cli-"));
   created.push(dir);
   for (const [name, content] of Object.entries(files)) {
@@ -18,6 +19,7 @@ async function project(files: Record<string, string>): Promise<string> {
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, content, "utf-8");
   }
+  await useContentMapper(path.join(dir, app));
   return dir;
 }
 
@@ -420,6 +422,7 @@ describe("--config", () => {
   it("reads the config file it names and resolves paths against its directory", async () => {
     const dir = await project(
       Object.fromEntries(Object.entries(card).map(([name, content]) => [`app/${name}`, content])),
+      { app: "app" },
     );
     expect(run(dir, "check", "--config", "app/better-css-modules.config.mjs")).toEqual({
       status: 1,
@@ -454,12 +457,15 @@ describe("--config", () => {
   });
 
   it("names files in messages relative to the cwd, like the locations", async () => {
-    const dir = await project({
-      "app/better-css-modules.config.mjs": "export default {};\n",
-      "app/src/a.module.css": ".a {}\n",
-      "app/src/b.module.css": ".b {}\n",
-      "app/src/x.ts": 'import s from "./a.module.css";\nexport const x = s;\n',
-    });
+    const dir = await project(
+      {
+        "app/better-css-modules.config.mjs": "export default {};\n",
+        "app/src/a.module.css": ".a {}\n",
+        "app/src/b.module.css": ".b {}\n",
+        "app/src/x.ts": 'import s from "./a.module.css";\nexport const x = s;\n',
+      },
+      { app: "app" },
+    );
     expect(run(dir, "check", "--config", "app/better-css-modules.config.mjs")).toEqual({
       status: 1,
       stdout: [

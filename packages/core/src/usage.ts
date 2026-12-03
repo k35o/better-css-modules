@@ -1,42 +1,22 @@
 import fs from "node:fs";
 import path from "node:path";
-import { parseSync, type ParseResult } from "oxc-parser";
-import type { Node } from "postcss";
 import { ResolverFactory } from "oxc-resolver";
-import { isReferenceIdentifier, ScopeTracker, walk } from "oxc-walker";
+import type { Node } from "postcss";
+import type * as Ast from "typescript/ast";
+import type * as Sync from "typescript/sync";
 import { ConfigError, type ResolvedConfig } from "./config.js";
 import type { ClassOccurrence, CssModuleAnalysis, SourcePosition } from "./css.js";
 import type { Diagnostic } from "./diagnostic.js";
-import { globFiles } from "./glob.js";
-import { defaultIgnore } from "./project.js";
 
-const SOURCE_GLOBS = ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"];
-// Build outputs, which can hold megabytes of bundled JS. Only at the root:
-// below it, a directory of one of these names is as likely a route or a
-// component folder. Dot directories such as .next need no entry: `globFiles`
-// does not enter them.
-const IGNORED_DIRS = ["dist", "build", "out", "coverage", "storybook-static"];
+const MAPPER = { package: "@better-css-modules/core", extensions: [".module.css"] };
 
-/** Expression wrappers that do not change what is referenced. */
-const TS_WRAPPERS = new Set([
-  "ParenthesizedExpression",
-  "TSAsExpression",
-  "TSNonNullExpression",
-  "TSSatisfiesExpression",
-  "TSTypeAssertion",
-  "TSInstantiationExpression",
-]);
-
-/** `styles[\`size-${x}\`]`: only the static head and tail are known. */
 interface Pattern {
   head: string;
   tail: string;
 }
 
-/** A place in the sources where usage of a module cannot be determined. */
-interface Opaque {
+interface Opaque extends SourcePosition {
   file: string;
-  offset: number;
   message: string;
 }
 
@@ -44,13 +24,7 @@ interface ModuleUsage {
   used: Set<string>;
   patterns: Pattern[];
   opaque: Opaque[];
-  /** Files that import the module, including CSS files referring to it. */
   importers: Set<string>;
-}
-
-interface Binding {
-  css: string;
-  namespace: boolean;
 }
 
 /** A usage problem and the CSS Modules file it is about, whose disable comments apply to it. */
@@ -61,62 +35,28 @@ export interface UsageProblem {
   diagnostic: Diagnostic;
 }
 
-interface SourceFile {
-  file: string;
-  source: string;
-  result: ParseResult;
+type TypeScript = Awaited<ReturnType<typeof loadTypeScript>>;
+
+async function loadTypeScript() {
+  try {
+    const [{ API, TypeFlags }, { SyntaxKind }] = await Promise.all([
+      import("typescript/sync"),
+      import("typescript/ast"),
+    ]);
+    return { API, TypeFlags, SyntaxKind };
+  } catch (cause) {
+    throw new ConfigError(
+      "check reads the usage of the classes with TypeScript 7.1 or later; install it next to better-css-modules",
+      { cause },
+    );
+  }
 }
 
-// Only the fields this analysis reads from the ESTree nodes.
-interface AstNode {
-  type: string;
-  start: number;
-  end: number;
-}
-interface IdentifierNode extends AstNode {
-  name: string;
-}
-interface WrapperNode extends AstNode {
-  expression: AstNode;
-}
-interface MemberExpressionNode extends AstNode {
-  object: AstNode;
-  property: AstNode;
-  computed: boolean;
-}
-interface LiteralNode extends AstNode {
-  value: unknown;
-}
-interface TemplateLiteralNode extends AstNode {
-  quasis: { value: { cooked: string | null } }[];
-  expressions: AstNode[];
-}
-interface PropertyNode extends AstNode {
-  key: AstNode;
-  computed: boolean;
-}
-interface VariableDeclaratorNode extends AstNode {
-  id: AstNode;
-  init: AstNode | null;
-}
-interface ObjectPatternNode extends AstNode {
-  properties: AstNode[];
-}
-
-/**
- * Find CSS Modules classes and modules that no source file uses.
- *
- * Usage is aggregated per CSS file across the whole project and reported at
- * the CSS side; places where usage cannot be determined statically (dynamic
- * access, the module object escaping as a value) are reported at the source
- * side instead of guessing. The modules must be loaded from their real paths,
- * which is how resolved imports come back.
- */
 export async function analyzeUsage(
   modules: CssModuleAnalysis[],
   config: ResolvedConfig,
 ): Promise<UsageProblem[]> {
-  const root = fs.realpathSync(config.root);
+  const ts = await loadTypeScript();
   const byPath = new Map(modules.map((analysis) => [analysis.file, analysis]));
   const usage = new Map<string, ModuleUsage>(
     modules.map((analysis) => [
@@ -124,151 +64,413 @@ export async function analyzeUsage(
       { used: new Set(), patterns: [], opaque: [], importers: new Set() },
     ]),
   );
-  const resolvers = new Resolvers(root);
-  const files = (await findSources(config, root)).map((file): SourceFile => {
-    const source = fs.readFileSync(file, "utf-8");
-    const result = parseSync(file, source, {
-      sourceType: "module",
-      lang: langOf(file),
-      preserveParens: false,
-    });
-    return { file, source, result };
-  });
   // Relative to the cwd like the locations of diagnostics, since --config can root the project elsewhere.
   const rel = (file: string) => relative(process.cwd(), file);
-  const markOpaque = (css: string, opaque: Opaque) => {
-    const target = usage.get(css)!;
-    if (!target.opaque.some((o) => o.file === opaque.file && o.offset === opaque.offset)) {
-      target.opaque.push(opaque);
-    }
-  };
 
-  // `export { default as styles } from "./a.module.css"`: file -> exported name -> CSS module
-  const reexports = new Map<string, Map<string, string>>();
-  for (const { file, result } of files) {
-    for (const staticExport of result.module.staticExports) {
-      for (const entry of staticExport.entries) {
-        if (!entry.moduleRequest || entry.isType) continue;
-        const css = resolvers.resolve(file, entry.moduleRequest.value);
-        if (!css || !byPath.has(css)) continue;
-        usage.get(css)!.importers.add(file);
-        if (entry.importName.kind === "Name" && entry.importName.name === "default") {
-          if (!reexports.has(file)) reexports.set(file, new Map());
-          reexports.get(file)!.set(entry.exportName.name ?? "default", css);
-        } else if (entry.importName.kind === "Name" && entry.importName.name) {
-          usage.get(css)!.used.add(entry.importName.name);
-        } else {
-          markOpaque(css, {
-            file,
-            offset: entry.start,
-            message: `the module is re-exported wholesale here, so usage of ${rel(css)} cannot be determined`,
-          });
-        }
+  const root = fs.realpathSync(config.root);
+  const tsconfig = path.join(root, path.relative(config.root, config.tsconfig));
+  const api = new ts.API({ cwd: root, runExternalCode: true });
+  try {
+    const read = new Set<string>();
+    for (const project of openProjects(api, tsconfig, rel)) {
+      const reader = new UsageReader(ts, project, usage, rel);
+      for (const fileName of project.program.getSourceFileNames()) {
+        if (read.has(fileName) || fileName.includes("/node_modules/")) continue;
+        if (MAPPER.extensions.some((extension) => fileName.endsWith(extension))) continue;
+        read.add(fileName);
+        const file = project.program.getSourceFile(fileName);
+        if (file && !file.isDeclarationFile) reader.read(file);
       }
     }
+  } finally {
+    api.close();
   }
-  // Re-exports of re-exports are not followed; give up rather than guess.
-  for (const { file, result } of files) {
-    for (const staticExport of result.module.staticExports) {
-      for (const entry of staticExport.entries) {
-        if (!entry.moduleRequest || entry.isType) continue;
-        const resolved = resolvers.resolve(file, entry.moduleRequest.value);
-        const exported = resolved ? reexports.get(resolved) : undefined;
-        if (!exported) continue;
-        const affected =
-          entry.importName.kind === "Name"
-            ? [exported.get(entry.importName.name ?? "")].filter((css) => css !== undefined)
-            : [...exported.values()];
-        for (const css of affected) {
-          markOpaque(css, {
-            file,
-            offset: entry.start,
-            message: `the module is re-exported here through another module, so usage of ${rel(css)} cannot be determined`,
-          });
-        }
-      }
+
+  linkCssReferences(modules, byPath, usage);
+  return problemsOf(modules, usage, rel);
+}
+
+function openProjects(
+  api: InstanceType<TypeScript["API"]>,
+  tsconfig: string,
+  rel: (file: string) => string,
+): Sync.Project[] {
+  if (!fs.existsSync(tsconfig)) {
+    throw new ConfigError(
+      `${rel(tsconfig)} does not exist: set tsconfig in the config to the tsconfig of the sources`,
+    );
+  }
+  const files: string[] = [];
+  const pending = [tsconfig];
+  for (let file = pending.shift(); file !== undefined; file = pending.shift()) {
+    if (files.includes(file)) continue;
+    files.push(file);
+    for (const reference of api.parseConfigFile(file).projectReferences ?? []) {
+      pending.push(
+        reference.path.endsWith(".json")
+          ? reference.path
+          : path.join(reference.path, "tsconfig.json"),
+      );
+    }
+  }
+  const snapshot = api.createSnapshot({ openProjects: files });
+  const projects = files.map((file) => {
+    const project = snapshot.getConfiguredProject(file);
+    const error = project ? project.parsedCommandLine.errors[0]?.text : "it cannot be opened";
+    if (error !== undefined) throw new ConfigError(`${rel(file)} cannot be read: ${error}`);
+    return project!;
+  });
+  const mapped = projects.some((project) => {
+    const raw = project.parsedCommandLine.raw as { contentMappers?: { package?: unknown }[] };
+    return raw?.contentMappers?.some((mapper) => mapper.package === MAPPER.package);
+  });
+  if (!mapped) {
+    throw new ConfigError(
+      `${rel(tsconfig)} does not give TypeScript the CSS Modules: add ${JSON.stringify(MAPPER)} to its contentMappers`,
+    );
+  }
+  return projects;
+}
+
+class UsageReader {
+  private readonly kind: TypeScript["SyntaxKind"];
+  private readonly followed = new Set<string>();
+
+  constructor(
+    private readonly ts: TypeScript,
+    private readonly project: Sync.Project,
+    private readonly usage: Map<string, ModuleUsage>,
+    private readonly rel: (file: string) => string,
+  ) {
+    this.kind = ts.SyntaxKind;
+  }
+
+  read(file: Ast.SourceFile): void {
+    for (const specifier of file.imports as readonly Ast.StringLiteralLikeNode[]) {
+      if (!specifier.text.includes(".css")) continue;
+      const resolved = this.project.program.getResolvedModuleFromModuleSpecifier(
+        specifier,
+        file.fileName,
+      );
+      const css = resolved && realpath(resolved.resolvedFileName);
+      if (css && this.usage.has(css)) this.readImport(file, specifier, css);
     }
   }
 
-  for (const { file, source, result } of files) {
-    // local identifier -> CSS module whose default export or namespace object it holds
-    const bindings = new Map<string, Binding>();
-    const imported = new Set<string>();
-    for (const staticImport of result.module.staticImports) {
+  private readImport(file: Ast.SourceFile, specifier: Ast.Node, css: string): void {
+    const kind = this.kind;
+    const target = this.usage.get(css)!;
+    const parent = specifier.parent as Ast.Node;
+    if (parent.kind === kind.ImportDeclaration) {
+      const clause = (parent as Ast.ImportDeclaration).importClause;
+      if (!clause) {
+        target.importers.add(file.fileName);
+        return;
+      }
       // `import type styles from` never loads the stylesheet.
-      const runtime = staticImport.entries.filter((entry) => !entry.isType);
-      if (runtime.length === 0 && staticImport.entries.length > 0) continue;
-      const resolved = resolvers.resolve(file, staticImport.moduleRequest.value);
-      if (!resolved) continue;
-      if (byPath.has(resolved)) {
-        usage.get(resolved)!.importers.add(file);
-        imported.add(resolved);
-        for (const entry of staticImport.entries) {
-          if (entry.isType) continue;
-          if (entry.importName.kind === "Name" && entry.importName.name !== "default") {
-            usage.get(resolved)!.used.add(entry.importName.name ?? "");
-          } else {
-            bindings.set(entry.localName.value, {
-              css: resolved,
-              namespace: entry.importName.kind === "NamespaceObject",
-            });
-          }
-        }
-        continue;
+      if (clause.phaseModifier === kind.TypeKeyword) return;
+      const bindings = clause.namedBindings;
+      const named =
+        bindings?.kind === kind.NamedImports
+          ? bindings.elements.filter((element) => !element.isTypeOnly)
+          : [];
+      const namespace = bindings?.kind === kind.NamespaceImport ? bindings.name : undefined;
+      if (!clause.name && !namespace && named.length === 0) return;
+      target.importers.add(file.fileName);
+      if (clause.name) this.followLocal(file, clause.name, css, false);
+      if (namespace) this.followLocal(file, namespace, css, true);
+      for (const element of named) {
+        const imported = (element.propertyName ?? element.name).text;
+        if (imported === "default") this.followLocal(file, element.name, css, false);
+        else target.used.add(imported);
       }
-      const exported = reexports.get(resolved);
-      if (!exported) continue;
-      for (const entry of staticImport.entries) {
-        if (entry.isType) continue;
-        if (entry.importName.kind === "NamespaceObject") {
-          for (const css of exported.values()) {
-            usage.get(css)!.importers.add(file);
-            markOpaque(css, {
-              file,
-              offset: staticImport.start,
-              message: `the module is reached here through a namespace import, so usage of ${rel(css)} cannot be determined`,
-            });
-          }
+      return;
+    }
+    if (parent.kind === kind.ExportDeclaration) {
+      const declaration = parent as Ast.ExportDeclaration;
+      if (declaration.isTypeOnly) return;
+      target.importers.add(file.fileName);
+      const clause = declaration.exportClause;
+      if (!clause) {
+        this.markOpaque(
+          css,
+          file,
+          declaration,
+          `the module is re-exported wholesale here, so usage of ${this.rel(css)} cannot be determined`,
+        );
+      } else if (clause.kind === kind.NamespaceExport) {
+        this.followExported(file, clause.name, css, true);
+      } else {
+        for (const element of clause.elements) {
+          if (element.isTypeOnly) continue;
+          const imported = (element.propertyName ?? element.name).text;
+          if (imported === "default") this.followExported(file, element.name, css, false);
+          else target.used.add(imported);
+        }
+      }
+      return;
+    }
+    if (parent.kind === kind.CallExpression) {
+      target.importers.add(file.fileName);
+      this.classify(file, parent, css, true);
+      return;
+    }
+    if (parent.kind === kind.ExternalModuleReference) {
+      target.importers.add(file.fileName);
+      const declaration = parent.parent as Ast.ImportEqualsDeclaration;
+      this.followLocal(file, declaration.name, css, true);
+    }
+  }
+
+  private followLocal(
+    file: Ast.SourceFile,
+    name: Ast.Identifier,
+    css: string,
+    namespace: boolean,
+  ): void {
+    const { checker } = this.project;
+    const symbol = checker.getSymbolAtLocation(name);
+    if (!symbol) return;
+    for (const handle of checker.getReferencesToSymbolInFile(file.fileName, symbol)) {
+      const node = handle.resolve(this.project) as Ast.Node;
+      if (node.pos === name.pos && node.end === name.end) continue;
+      const parent = node.parent as Ast.Node;
+      if (parent.kind === this.kind.ExportSpecifier || parent.kind === this.kind.ExportAssignment) {
+        this.followExported(file, node, css, namespace);
+      } else {
+        this.classify(file, node, css, namespace);
+      }
+    }
+  }
+
+  private followExported(
+    file: Ast.SourceFile,
+    name: Ast.Node,
+    css: string,
+    namespace: boolean,
+  ): void {
+    const key = `${file.fileName}:${name.pos}`;
+    if (this.followed.has(key)) return;
+    this.followed.add(key);
+    const entries = this.project.languageService.getReferencedSymbolsForNode(
+      name,
+      name.getStart(file),
+    );
+    for (const entry of entries) {
+      for (const handle of entry.references) {
+        const node = handle.resolve(this.project) as Ast.Node;
+        const source = node.getSourceFile() as Ast.SourceFile;
+        if (MAPPER.extensions.some((extension) => source.fileName.endsWith(extension))) continue;
+        const parent = node.parent as Ast.Node;
+        // An alias names what is exported; its uses are among the references.
+        if (
+          parent.kind === this.kind.ImportClause ||
+          parent.kind === this.kind.ImportSpecifier ||
+          parent.kind === this.kind.NamespaceImport ||
+          parent.kind === this.kind.NamespaceExport ||
+          parent.kind === this.kind.ExportSpecifier ||
+          parent.kind === this.kind.ExportAssignment
+        ) {
           continue;
         }
-        const name = entry.importName.kind === "Default" ? "default" : entry.importName.name;
-        const css = name === null ? undefined : exported.get(name);
-        if (!css) continue;
-        usage.get(css)!.importers.add(file);
-        imported.add(css);
-        bindings.set(entry.localName.value, { css, namespace: false });
+        this.classify(source, node, css, namespace);
       }
     }
-    for (const dynamicImport of result.module.dynamicImports) {
-      const specifier = source
-        .slice(dynamicImport.moduleRequest.start, dynamicImport.moduleRequest.end)
-        .replace(/^(["'`])(.*)\1$/s, "$2");
-      const css = resolvers.resolve(file, specifier);
-      if (!css || !byPath.has(css)) continue;
-      usage.get(css)!.importers.add(file);
-      markOpaque(css, {
-        file,
-        offset: dynamicImport.start,
-        message: `the module is imported dynamically here, so usage of ${rel(css)} cannot be determined`,
-      });
-    }
-    if (result.errors.length > 0) {
-      for (const css of imported) {
-        markOpaque(css, {
-          file,
-          offset: 0,
-          message: `${rel(file)} could not be parsed, so usage of ${rel(css)} cannot be determined`,
-        });
-      }
-      continue;
-    }
-    if (bindings.size > 0) collectReferences(file, result, bindings, usage, markOpaque, rel);
   }
 
-  linkCssReferences(modules, byPath, usage, resolvers);
+  private classify(file: Ast.SourceFile, node: Ast.Node, css: string, namespace: boolean): void {
+    const kind = this.kind;
+    const target = this.usage.get(css)!;
+    let parent = node.parent as Ast.Node;
+    if (parent.kind === kind.TypeQuery || parent.kind === kind.QualifiedName) return;
+    // `ui.styles` reaches the re-export `styles` through a namespace import of the barrel.
+    if (
+      parent.kind === kind.PropertyAccessExpression &&
+      (parent as Ast.PropertyAccessExpression).name === node
+    ) {
+      node = parent;
+    }
+    node = this.outermost(node);
+    parent = node.parent as Ast.Node;
 
+    if (namespace) {
+      const key = this.staticKey(parent, node);
+      if (key === "default") {
+        node = this.outermost(parent);
+        parent = node.parent as Ast.Node;
+      } else {
+        if (key !== null) {
+          target.used.add(key);
+        } else if (
+          parent.kind === kind.VariableDeclaration &&
+          (parent as Ast.VariableDeclaration).initializer === node &&
+          (parent as Ast.VariableDeclaration).name.kind === kind.Identifier
+        ) {
+          const name = (parent as Ast.VariableDeclaration).name as Ast.Identifier;
+          this.followLocal(file, name, css, true);
+        } else if (!this.destructured(file, parent, node, css, true)) {
+          this.markOpaque(
+            css,
+            file,
+            node,
+            node.kind === kind.CallExpression
+              ? `the module is imported dynamically here, so usage of ${this.rel(css)} cannot be determined`
+              : `${node.getText(file)} escapes as a value here, so usage of ${this.rel(css)} cannot be determined`,
+          );
+        }
+        return;
+      }
+    }
+
+    const key = this.staticKey(parent, node);
+    if (key !== null) {
+      target.used.add(key);
+    } else if (
+      parent.kind === kind.ElementAccessExpression &&
+      (parent as Ast.ElementAccessExpression).expression === node
+    ) {
+      this.indexed(file, parent as Ast.ElementAccessExpression, css);
+    } else if (!this.destructured(file, parent, node, css, false)) {
+      this.markOpaque(
+        css,
+        file,
+        node,
+        `${node.getText(file)} escapes as a value here, so usage of ${this.rel(css)} cannot be determined`,
+      );
+    }
+  }
+
+  private staticKey(parent: Ast.Node, node: Ast.Node): string | null {
+    const kind = this.kind;
+    if (
+      parent.kind === kind.PropertyAccessExpression &&
+      (parent as Ast.PropertyAccessExpression).expression === node
+    ) {
+      return (parent as Ast.PropertyAccessExpression).name.text;
+    }
+    if (
+      parent.kind === kind.ElementAccessExpression &&
+      (parent as Ast.ElementAccessExpression).expression === node
+    ) {
+      const argument = (parent as Ast.ElementAccessExpression).argumentExpression;
+      if (
+        argument.kind === kind.StringLiteral ||
+        argument.kind === kind.NoSubstitutionTemplateLiteral
+      ) {
+        return (argument as Ast.StringLiteral).text;
+      }
+    }
+    return null;
+  }
+
+  private indexed(file: Ast.SourceFile, access: Ast.ElementAccessExpression, css: string): void {
+    const { TypeFlags } = this.ts;
+    const target = this.usage.get(css)!;
+    const argument = access.argumentExpression;
+    const type = this.project.checker.getTypeAtLocation(argument);
+    const literals = type.flags & TypeFlags.Union ? (type as Sync.UnionType).getTypes() : [type];
+    if (literals.every((literal) => literal.flags & TypeFlags.StringLiteral)) {
+      for (const literal of literals) target.used.add((literal as Sync.StringLiteralType).value);
+      return;
+    }
+    if (argument.kind === this.kind.TemplateExpression) {
+      const template = argument as Ast.TemplateExpression;
+      const head = template.head.text;
+      const tail = template.templateSpans.at(-1)?.literal.text ?? "";
+      if (head !== "" || tail !== "") {
+        target.patterns.push({ head, tail });
+        return;
+      }
+    }
+    this.markOpaque(
+      css,
+      file,
+      access,
+      `a class is accessed dynamically here, so usage of ${this.rel(css)} cannot be determined`,
+    );
+  }
+
+  private destructured(
+    file: Ast.SourceFile,
+    parent: Ast.Node,
+    node: Ast.Node,
+    css: string,
+    namespace: boolean,
+  ): boolean {
+    const kind = this.kind;
+    if (parent.kind !== kind.VariableDeclaration) return false;
+    const declaration = parent as Ast.VariableDeclaration;
+    if (declaration.initializer !== node || declaration.name.kind !== kind.ObjectBindingPattern) {
+      return false;
+    }
+    for (const element of (declaration.name as Ast.ObjectBindingPattern).elements) {
+      const property = element.propertyName ?? element.name;
+      const key =
+        !element.dotDotDotToken &&
+        (property?.kind === kind.Identifier || property?.kind === kind.StringLiteral)
+          ? (property as Ast.Identifier).text
+          : null;
+      if (key === null) {
+        this.markOpaque(
+          css,
+          file,
+          element,
+          `the module is destructured here without naming each class, so usage of ${this.rel(css)} cannot be determined`,
+        );
+        return true;
+      }
+      if (namespace && key === "default" && element.name?.kind === kind.Identifier) {
+        this.followLocal(file, element.name as Ast.Identifier, css, false);
+      } else {
+        this.usage.get(css)!.used.add(key);
+      }
+    }
+    return true;
+  }
+
+  private outermost(node: Ast.Node): Ast.Node {
+    const kind = this.kind;
+    const wrappers = [
+      kind.ParenthesizedExpression,
+      kind.AsExpression,
+      kind.NonNullExpression,
+      kind.SatisfiesExpression,
+      kind.TypeAssertionExpression,
+      kind.AwaitExpression,
+    ];
+    while (wrappers.includes((node.parent as Ast.Node).kind)) node = node.parent as Ast.Node;
+    return node;
+  }
+
+  private markOpaque(css: string, file: Ast.SourceFile, node: Ast.Node, message: string): void {
+    let offset = node.getStart(file);
+    let text = file.text;
+    if (file.spanMap) {
+      offset = file.spanMap.virtualToOriginalPosition(offset).position;
+      text = file.originalText;
+    }
+    const opaque = {
+      file: realpath(file.fileName) ?? file.fileName,
+      ...positionAt(text, offset),
+      message,
+    };
+    const target = this.usage.get(css)!;
+    if (
+      !target.opaque.some(
+        (o) => o.file === opaque.file && o.line === opaque.line && o.column === opaque.column,
+      )
+    ) {
+      target.opaque.push(opaque);
+    }
+  }
+}
+
+function problemsOf(
+  modules: CssModuleAnalysis[],
+  usage: Map<string, ModuleUsage>,
+  rel: (file: string) => string,
+): UsageProblem[] {
   const found: UsageProblem[] = [];
-  const sourcesByPath = new Map(files.map((entry) => [entry.file, entry.source]));
   for (const analysis of modules) {
     const moduleUsage = usage.get(analysis.file)!;
     if (moduleUsage.importers.size === 0) {
@@ -286,17 +488,11 @@ export async function analyzeUsage(
       continue;
     }
     if (moduleUsage.opaque.length > 0) {
-      for (const opaque of moduleUsage.opaque) {
-        const position = positionAt(sourcesByPath.get(opaque.file) ?? "", opaque.offset);
+      for (const { file, line, column, message } of moduleUsage.opaque) {
         found.push({
           module: analysis.file,
           node: null,
-          diagnostic: {
-            file: opaque.file,
-            ...position,
-            rule: "usage/unanalyzable",
-            message: opaque.message,
-          },
+          diagnostic: { file, line, column, rule: "usage/unanalyzable", message },
         });
       }
       continue;
@@ -325,152 +521,21 @@ export async function analyzeUsage(
   return found;
 }
 
-function collectReferences(
-  file: string,
-  result: ParseResult,
-  bindings: Map<string, Binding>,
-  usage: Map<string, ModuleUsage>,
-  markOpaque: (css: string, opaque: Opaque) => void,
-  rel: (file: string) => string,
-): void {
-  const scopeTracker = new ScopeTracker();
-  const ancestors: AstNode[] = [];
-  walk(result.program, {
-    scopeTracker,
-    leave() {
-      ancestors.pop();
-    },
-    enter(rawNode, rawParent) {
-      const node = rawNode as AstNode;
-      ancestors.push(node);
-      if (node.type !== "Identifier" || !rawParent) return;
-      const name = (node as IdentifierNode).name;
-      const binding = bindings.get(name);
-      if (!binding) return;
-      if (!isReferenceIdentifier(rawNode, rawParent, { mode: "value" })) return;
-      const declaration = scopeTracker.getDeclaration(name);
-      if (declaration && declaration.type !== "Import") return;
-      if (rawParent.type === "TSTypeQuery") return;
-
-      const { css } = binding;
-      let namespace = binding.namespace;
-      let subject = name;
-      let at = throughWrappers(ancestors, ancestors.length - 1);
-      let parent = ancestors[at - 1];
-      // `s.default` holds what a default import of the module would.
-      if (namespace && isObjectOf(parent, ancestors[at]) && staticKeyOf(parent) === "default") {
-        namespace = false;
-        subject = `${name}.default`;
-        at = throughWrappers(ancestors, at - 1);
-        parent = ancestors[at - 1];
-      }
-      const child = ancestors[at];
-      const target = usage.get(css)!;
-
-      if (isObjectOf(parent, child)) {
-        const key = staticKeyOf(parent);
-        if (key !== null) {
-          target.used.add(key);
-          return;
-        }
-        const { property } = parent;
-        if (property.type === "TemplateLiteral") {
-          const { quasis, expressions } = property as TemplateLiteralNode;
-          const head = quasis[0]?.value.cooked ?? "";
-          const tail = quasis.at(-1)?.value.cooked ?? "";
-          if (expressions.length === 0) {
-            target.used.add(head);
-            return;
-          }
-          if (head !== "" || tail !== "") {
-            target.patterns.push({ head, tail });
-            return;
-          }
-        }
-        markOpaque(css, {
-          file,
-          offset: parent.start,
-          message: `a class is accessed dynamically here, so usage of ${rel(css)} cannot be determined`,
-        });
-        return;
-      }
-      if (parent.type === "VariableDeclarator") {
-        const declarator = parent as VariableDeclaratorNode;
-        if (declarator.init === child && declarator.id.type === "ObjectPattern") {
-          for (const property of (declarator.id as ObjectPatternNode).properties) {
-            const key = keyNameOf(property);
-            if (key === null || (namespace && key === "default")) {
-              markOpaque(css, {
-                file,
-                offset: property.start,
-                message: `the module is destructured here without naming each class, so usage of ${rel(css)} cannot be determined`,
-              });
-              return;
-            }
-            target.used.add(key);
-          }
-          return;
-        }
-      }
-      markOpaque(css, {
-        file,
-        offset: node.start,
-        message: `${subject} escapes as a value here, so usage of ${rel(css)} cannot be determined`,
-      });
-    },
-  });
-}
-
-/** The outermost of `x as T`, `x!` and the like around `ancestors[index]`, which is what consumes it. */
-function throughWrappers(ancestors: AstNode[], index: number): number {
-  while (
-    index > 0 &&
-    TS_WRAPPERS.has(ancestors[index - 1].type) &&
-    (ancestors[index - 1] as WrapperNode).expression === ancestors[index]
-  ) {
-    index--;
-  }
-  return index;
-}
-
-function isObjectOf(parent: AstNode, child: AstNode): parent is MemberExpressionNode {
-  return parent.type === "MemberExpression" && (parent as MemberExpressionNode).object === child;
-}
-
-/** The property `x.name` or `x["name"]` reads, or null when it is computed. */
-function staticKeyOf(member: MemberExpressionNode): string | null {
-  const { property, computed } = member;
-  if (!computed && property.type === "Identifier") return (property as IdentifierNode).name;
-  if (property.type === "Literal" && typeof (property as LiteralNode).value === "string") {
-    return (property as LiteralNode).value as string;
-  }
-  return null;
-}
-
-/** The static key of an object-pattern property, or null for `...rest` and computed keys. */
-function keyNameOf(property: AstNode): string | null {
-  if (property.type !== "Property" || (property as PropertyNode).computed) return null;
-  const key = (property as PropertyNode).key;
-  if (key.type === "Identifier") return (key as IdentifierNode).name;
-  if (key.type === "Literal") return String((key as LiteralNode).value);
-  return null;
-}
-
-/**
- * CSS files refer to each other too: `composes ... from` and `@value ... from`
- * make the named file an import, and a composed class is used whenever the
- * composing class is.
- */
 function linkCssReferences(
   modules: CssModuleAnalysis[],
   byPath: Map<string, CssModuleAnalysis>,
   usage: Map<string, ModuleUsage>,
-  resolvers: Resolvers,
 ): void {
+  const resolver = new ResolverFactory({
+    extensions: [".css"],
+    conditionNames: ["style", "import", "default"],
+  });
+  const resolve = (from: string, specifier: string) =>
+    resolver.sync(path.dirname(from), specifier).path ?? null;
   const edges: { from: string; className: string; to: string; names: string[] }[] = [];
   for (const analysis of modules) {
     for (const specifier of analysis.valueImports) {
-      const to = resolvers.resolve(analysis.file, specifier);
+      const to = resolve(analysis.file, specifier);
       if (to && byPath.has(to) && to !== analysis.file) usage.get(to)!.importers.add(analysis.file);
     }
     for (const composes of analysis.composes) {
@@ -479,7 +544,7 @@ function linkCssReferences(
       const to =
         composes.from.kind === "local"
           ? analysis.file
-          : resolvers.resolve(analysis.file, composes.from.specifier);
+          : resolve(analysis.file, composes.from.specifier);
       if (!to || !byPath.has(to)) continue;
       if (to !== analysis.file) usage.get(to)!.importers.add(analysis.file);
       edges.push({ from: analysis.file, className, to, names: composes.names });
@@ -508,17 +573,12 @@ function isUsed(moduleUsage: ModuleUsage, name: string): boolean {
   );
 }
 
-async function findSources(config: ResolvedConfig, cwd: string): Promise<string[]> {
-  const ignore = [...defaultIgnore(config), ...IGNORED_DIRS.map((dir) => `${dir}/**`)];
-  const files = await globFiles(SOURCE_GLOBS, { cwd, ignore });
-  return files.filter((file) => !/\.d\.[mc]?ts$/.test(file)).sort();
-}
-
-function langOf(file: string): "ts" | "tsx" | "jsx" {
-  const extension = path.extname(file);
-  if (extension === ".tsx") return "tsx";
-  if (extension === ".ts" || extension === ".mts" || extension === ".cts") return "ts";
-  return "jsx";
+function realpath(file: string): string | null {
+  try {
+    return fs.realpathSync(file);
+  } catch {
+    return null;
+  }
 }
 
 function relative(cwd: string, file: string): string {
@@ -535,72 +595,4 @@ function positionAt(source: string, offset: number): SourcePosition {
     }
   }
   return { line, column: offset - lineStart + 1 };
-}
-
-/**
- * Module resolution honouring the nearest `tsconfig.json` (for `paths`), one
- * resolver per config so a monorepo's packages keep their own aliases.
- */
-class Resolvers {
-  private readonly byTsconfig = new Map<string | null, ResolverFactory>();
-  private readonly tsconfigByDir = new Map<string, string | null>();
-
-  constructor(private readonly cwd: string) {}
-
-  resolve(fromFile: string, specifier: string): string | null {
-    const directory = path.dirname(fromFile);
-    const result = this.resolverFor(directory).sync(directory, specifier);
-    return result.path ?? null;
-  }
-
-  private resolverFor(directory: string): ResolverFactory {
-    const tsconfig = this.findTsconfig(directory);
-    let resolver = this.byTsconfig.get(tsconfig);
-    if (!resolver) {
-      resolver = new ResolverFactory({
-        extensions: [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".css"],
-        // `import "./a.js"` in TypeScript sources points at `./a.ts`.
-        extensionAlias: {
-          ".js": [".ts", ".tsx", ".js"],
-          ".jsx": [".tsx", ".jsx"],
-          ".mjs": [".mts", ".mjs"],
-          ".cjs": [".cts", ".cjs"],
-        },
-        conditionNames: ["import", "default"],
-        ...(tsconfig ? { tsconfig: { configFile: tsconfig, references: "auto" } } : {}),
-      });
-      if (tsconfig) checkTsconfig(resolver, tsconfig);
-      this.byTsconfig.set(tsconfig, resolver);
-    }
-    return resolver;
-  }
-
-  private findTsconfig(directory: string): string | null {
-    const cached = this.tsconfigByDir.get(directory);
-    if (cached !== undefined) return cached;
-    const candidate = path.join(directory, "tsconfig.json");
-    let found: string | null = null;
-    if (fs.existsSync(candidate)) found = candidate;
-    else if (directory !== this.cwd && directory.startsWith(this.cwd)) {
-      found = this.findTsconfig(path.dirname(directory));
-    }
-    this.tsconfigByDir.set(directory, found);
-    return found;
-  }
-}
-
-/**
- * The resolver reads the tsconfig at its first resolution, and one it cannot
- * read (an `extends` that does not resolve, a syntax error) fails every
- * resolution after it, relative imports included, which would leave every
- * module unused. Resolving the tsconfig itself, a file that exists, fails for
- * that reason only.
- */
-function checkTsconfig(resolver: ResolverFactory, tsconfig: string): void {
-  const { error } = resolver.sync(path.dirname(tsconfig), `./${path.basename(tsconfig)}`);
-  if (error) {
-    throw new ConfigError(
-      `${relative(process.cwd(), tsconfig)} cannot be read, so imports cannot be resolved: ${error}`,
-    );
-  }
 }

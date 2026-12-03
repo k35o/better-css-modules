@@ -24,6 +24,11 @@ export interface Config {
   globalCss?: string[];
   /** Cascade layer the bundler plugins wrap every CSS Modules file in; unset leaves files as written */
   layer?: string;
+  /**
+   * The tsconfig whose program `check` reads for the usage of the classes,
+   * relative to the config; its project references are read too.
+   */
+  tsconfig?: string;
 }
 
 /** The config with its defaults filled in, checked, and tied to the project root. */
@@ -40,6 +45,8 @@ export interface ResolvedConfig {
   namedExports: boolean;
   globalCss: string[];
   layer?: string;
+  /** Absolute path. */
+  tsconfig: string;
 }
 
 /** A mistake in the config or the files it names, which stops generating or checking. */
@@ -131,6 +138,7 @@ export function resolveConfig(
     "namedExports",
     "globalCss",
     "layer",
+    "tsconfig",
   ] satisfies (keyof Config)[];
   for (const key of Object.keys(input)) {
     if (!(keys as string[]).includes(key)) fail(`unknown key "${key}"`);
@@ -186,6 +194,7 @@ export function resolveConfig(
     namedExports: boolean("namedExports"),
     globalCss: strings("globalCss", []),
     ...(layer === undefined ? {} : { layer }),
+    tsconfig: path.resolve(root, string("tsconfig") ?? "tsconfig.json"),
   };
 }
 
