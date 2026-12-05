@@ -1,16 +1,17 @@
-import { describe, it, expect, afterAll, vi } from "vite-plus/test";
-import { spawn, spawnSync } from "node:child_process";
+import { describe, it, expect, afterAll } from "vite-plus/test";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { useContentMapper } from "../../core/tests/fixtures/typescript.js";
 import pkg from "../package.json" with { type: "json" };
 
 // The bin as it is installed, so the tests cover the wiring users run.
 const BIN = fileURLToPath(new URL("../bin/better-css-modules.mjs", import.meta.url));
 const created: string[] = [];
 
-async function project(files: Record<string, string>): Promise<string> {
+async function project(files: Record<string, string>, { app = "." } = {}): Promise<string> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "bcm-cli-"));
   created.push(dir);
   for (const [name, content] of Object.entries(files)) {
@@ -18,6 +19,7 @@ async function project(files: Record<string, string>): Promise<string> {
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, content, "utf-8");
   }
+  await useContentMapper(path.join(dir, app));
   return dir;
 }
 
@@ -41,128 +43,6 @@ const card = {
   "src/card.module.css": ".used {\n  color: #fff;\n}\n\n.ghost {\n  color: red;\n}\n",
   "src/card.ts": 'import styles from "./card.module.css";\n\nexport const card = styles.used;\n',
 };
-
-describe("generate", () => {
-  it("counts the files it wrote and exits with 0", async () => {
-    expect(run(await project(card), "generate")).toEqual({
-      status: 0,
-      stdout: ["[better-css-modules] generated 1 file(s)", ""].join("\n"),
-      stderr: "",
-    });
-  });
-
-  it("lists the .d.ts files of the stylesheets that are gone as removed", async () => {
-    const dir = await project({ ...card, "src/old.module.css": ".old {}\n" });
-    run(dir, "generate");
-    await fs.rm(path.join(dir, "src/old.module.css"));
-    expect(run(dir, "generate")).toEqual({
-      status: 0,
-      stdout: [
-        "[better-css-modules] generated 1 file(s)",
-        "[better-css-modules] removed: __generated__/src/old.module.css.d.ts",
-        "",
-      ].join("\n"),
-      stderr: "",
-    });
-  });
-
-  it("prints a stylesheet that does not parse to stderr and exits with 1", async () => {
-    const dir = await project({ ...card, "src/broken.module.css": ".a {\n" });
-    expect(run(dir, "generate")).toEqual({
-      status: 1,
-      stdout: ["[better-css-modules] generated 1 file(s)", ""].join("\n"),
-      stderr: "src/broken.module.css:1:1 error syntax: Unclosed block\n",
-    });
-  });
-
-  const silent = {
-    ...card,
-    "better-css-modules.config.mjs": "export default { silent: true };\n",
-  };
-
-  it("leaves out the progress but not the diagnostics when silent", async () => {
-    const dir = await project({ ...silent, "src/broken.module.css": ".a {\n" });
-    expect(run(dir, "generate")).toEqual({
-      status: 1,
-      stdout: "",
-      stderr: "src/broken.module.css:1:1 error syntax: Unclosed block\n",
-    });
-  });
-
-  /**
-   * Run `generate --watch` until an edit of the card's stylesheet reaches
-   * `dts`, then until `after` resolves; returns the output.
-   */
-  async function watchUntilRegenerated(
-    dir: string,
-    dts: string,
-    after: (output: () => string) => Promise<void> = async () => {},
-  ): Promise<string> {
-    const css = path.join(dir, "src/card.module.css");
-    const watching = spawn(process.execPath, [BIN, "generate", "--watch"], { cwd: dir });
-    let output = "";
-    watching.stdout.on("data", (chunk) => (output += chunk));
-    watching.stderr.on("data", (chunk) => (output += chunk));
-    try {
-      // An edit before the first generation finishes would reach the .d.ts without the watcher.
-      await vi.waitFor(() => fs.access(dts), { timeout: 10_000 });
-      // Edit until the watcher, which starts after the first generation, picks one up.
-      let edits = 0;
-      await vi.waitFor(
-        async () => {
-          await fs.writeFile(css, `.used {}\n.edit${++edits} {}\n`);
-          expect(await fs.readFile(dts, "utf-8").catch(() => "")).toMatch(/edit\d+/);
-        },
-        { timeout: 10_000, interval: 200 },
-      );
-      await after(() => output);
-    } finally {
-      watching.kill();
-    }
-    return output;
-  }
-
-  it("prints nothing while it watches when silent", async () => {
-    const dir = await project(silent);
-    const dts = path.join(dir, "__generated__/src/card.module.css.d.ts");
-    expect(await watchUntilRegenerated(dir, dts)).toBe("");
-  }, 30_000);
-
-  it("prints what it regenerates and removes while it watches", async () => {
-    const dir = await project(card);
-    const dts = path.join(dir, "__generated__/src/card.module.css.d.ts");
-    const removed = "[better-css-modules] removed: __generated__/src/card.module.css.d.ts";
-    const output = await watchUntilRegenerated(dir, dts, async (output) => {
-      await fs.rm(path.join(dir, "src/card.module.css"));
-      await vi.waitFor(
-        async () => {
-          await expect(fs.access(dts)).rejects.toThrow();
-          await expect(fs.access(`${dts}.map`)).rejects.toThrow();
-          expect(output()).toContain(removed);
-        },
-        { timeout: 10_000 },
-      );
-    });
-    const lines = output.split("\n");
-    expect(lines.slice(0, 2)).toEqual([
-      "[better-css-modules] generated 1 file(s)",
-      "[better-css-modules] watching for changes...",
-    ]);
-    expect(new Set(lines.slice(2, -2))).toEqual(
-      new Set(["[better-css-modules] generated: __generated__/src/card.module.css.d.ts"]),
-    );
-    expect(lines.slice(-2)).toEqual([removed, ""]);
-  }, 30_000);
-
-  it("watches with the outDir at the root, next to the stylesheets", async () => {
-    const dir = await project({
-      ...card,
-      "better-css-modules.config.mjs": 'export default { outDir: ".", silent: true };\n',
-    });
-    const dts = path.join(dir, "src/card.module.css.d.ts");
-    expect(await watchUntilRegenerated(dir, dts)).toBe("");
-  }, 30_000);
-});
 
 describe("check", () => {
   it("reports token violations and unused classes together in file order, and exits with 1", async () => {
@@ -334,7 +214,7 @@ describe("check", () => {
     });
   });
 
-  it("exits with 2 when include matches no file, where generate succeeds", async () => {
+  it("exits with 2 when include matches no file", async () => {
     const dir = await project({
       ...card,
       "better-css-modules.config.mjs": 'export default { include: ["app/**/*.module.css"] };\n',
@@ -343,10 +223,6 @@ describe("check", () => {
       status: 2,
       stdout: "",
       stderr: `[better-css-modules] include matches no files in the project root ${await fs.realpath(dir)}: app/**/*.module.css\n`,
-    });
-    expect(run(dir, "generate")).toMatchObject({
-      status: 0,
-      stdout: "[better-css-modules] generated 0 file(s)\n",
     });
   });
 
@@ -420,6 +296,7 @@ describe("--config", () => {
   it("reads the config file it names and resolves paths against its directory", async () => {
     const dir = await project(
       Object.fromEntries(Object.entries(card).map(([name, content]) => [`app/${name}`, content])),
+      { app: "app" },
     );
     expect(run(dir, "check", "--config", "app/better-css-modules.config.mjs")).toEqual({
       status: 1,
@@ -432,12 +309,6 @@ describe("--config", () => {
       ].join("\n"),
       stderr: "",
     });
-    expect(run(dir, "generate", "--config", "app/better-css-modules.config.mjs")).toEqual({
-      status: 0,
-      stdout: "[better-css-modules] generated 1 file(s)\n",
-      stderr: "",
-    });
-    await fs.access(path.join(dir, "app/__generated__/src/card.module.css.d.ts"));
   });
 
   it("names the global CSS in its errors relative to the cwd", async () => {
@@ -454,12 +325,15 @@ describe("--config", () => {
   });
 
   it("names files in messages relative to the cwd, like the locations", async () => {
-    const dir = await project({
-      "app/better-css-modules.config.mjs": "export default {};\n",
-      "app/src/a.module.css": ".a {}\n",
-      "app/src/b.module.css": ".b {}\n",
-      "app/src/x.ts": 'import s from "./a.module.css";\nexport const x = s;\n',
-    });
+    const dir = await project(
+      {
+        "app/better-css-modules.config.mjs": "export default {};\n",
+        "app/src/a.module.css": ".a {}\n",
+        "app/src/b.module.css": ".b {}\n",
+        "app/src/x.ts": 'import s from "./a.module.css";\nexport const x = s;\n',
+      },
+      { app: "app" },
+    );
     expect(run(dir, "check", "--config", "app/better-css-modules.config.mjs")).toEqual({
       status: 1,
       stdout: [
@@ -488,7 +362,7 @@ describe("a command that cannot run", () => {
 
   it.each([
     [["check", "--fromat", "github"], "Unknown option `--fromat`"],
-    [["generate", "extra"], "Unused args: `extra`"],
+    [["tokens", "extra"], "Unused args: `extra`"],
     [["check", "--config"], "option `--config <path>` value is missing"],
     [["check", "--format", "xml"], 'unknown format "xml"; use text or github'],
   ])("prints one line and exits with 2 for %j", async (args, message) => {
@@ -511,12 +385,12 @@ describe("a command that cannot run", () => {
     );
   });
 
-  it.each(["globalCSS", "watch"])("refuses the unknown key %s and exits with 2", async (key) => {
+  it.each(["globalCSS", "outDir"])("refuses the unknown key %s and exits with 2", async (key) => {
     const dir = await project({
       ...card,
       "better-css-modules.config.mjs": `export default { ${key}: true };\n`,
     });
-    expect(run(dir, "generate")).toEqual({
+    expect(run(dir, "check")).toEqual({
       status: 2,
       stdout: "",
       stderr: `[better-css-modules] better-css-modules.config.mjs: unknown key "${key}"\n`,
@@ -529,7 +403,7 @@ describe("a command that cannot run", () => {
       "app/better-css-modules.config.mjs":
         'export default { include: ["../shared/*.module.css"] };\n',
     });
-    expect(run(path.join(dir, "app"), "generate")).toEqual({
+    expect(run(path.join(dir, "app"), "check")).toEqual({
       status: 2,
       stdout: "",
       stderr: `[better-css-modules] better-css-modules.config.mjs: "include" pattern "../shared/*.module.css" must be relative to the project root ${await fs.realpath(path.join(dir, "app"))}, without ".."\n`,
@@ -539,24 +413,24 @@ describe("a command that cannot run", () => {
   it("prints a config mistake as a GitHub Actions annotation with --format github", async () => {
     const dir = await project({
       ...card,
-      "better-css-modules.config.mjs": 'export default { outDir: "../types" };\n',
+      "better-css-modules.config.mjs": "export default { layer: 1 };\n",
     });
     expect(run(dir, "check", "--format", "github")).toEqual({
       status: 2,
       stdout: "",
-      stderr: `::error title=better-css-modules::better-css-modules.config.mjs: outDir "../types" is outside the project root ${await fs.realpath(dir)}\n`,
+      stderr:
+        '::error title=better-css-modules::better-css-modules.config.mjs: "layer" must be a string\n',
     });
   });
 
-  it("prints the stack of an unexpected error and exits with 2", async () => {
-    const dir = await project({
-      ...card,
-      "better-css-modules.config.mjs": 'export default { outDir: "blocker" };\n',
-      blocker: "a file where the outDir should be\n",
-    });
-    const { status, stdout, stderr } = run(dir, "generate");
+  it("prints an unexpected error as it is and exits with 2", async () => {
+    const dir = await project({ ...card, "src/locked.module.css": ".a {}\n" });
+    await fs.chmod(path.join(dir, "src/locked.module.css"), 0o000);
+    const { status, stdout, stderr } = run(dir, "check");
     expect({ status, stdout }).toEqual({ status: 2, stdout: "" });
-    expect(stderr).toMatch(/^Error: ENOTDIR[^\n]*\n\s+at /);
+    expect(stderr).toMatch(
+      /^\[Error: EACCES: permission denied, open '[^']+locked\.module\.css'\]/,
+    );
   });
 });
 

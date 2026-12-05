@@ -6,7 +6,7 @@ import { glob } from "tinyglobby";
  * The files under `cwd` that a pattern matches and no ignore pattern does, as
  * absolute paths. A pattern does not enter dot directories unless it names
  * them, while an ignore pattern reaches into them too, as the matcher of the
- * watcher and the plugins does (`createMatcher`).
+ * plugins does (`createMatcher`).
  */
 export async function globFiles(
   patterns: string[],

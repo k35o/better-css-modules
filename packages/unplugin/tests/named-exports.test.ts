@@ -5,48 +5,61 @@ import os from "node:os";
 import path from "node:path";
 import { rspack, type RspackOptions } from "@rspack/core";
 import webpack, { type Configuration } from "webpack";
-import { unplugin } from "../src/index.js";
+import { API } from "typescript/sync";
 
 const require = createRequire(import.meta.url);
 
-// With `namedExports`, the .d.ts declares each key as a named export. These
-// builds run the bundle and compare the names a namespace import holds at
-// runtime with the ones the .d.ts declares, under the bundlers' defaults.
+// With `namedExports`, the type of a module declares each key as a named
+// export. These builds run the bundle and compare the names a namespace import
+// holds at runtime with the ones the type declares, under the bundlers' defaults.
 
 let dir: string;
-let previousCwd: string;
 
 beforeAll(async () => {
   dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "bcm-named-")));
   const files = {
-    "better-css-modules.config.mjs": "export default { namedExports: true, silent: true };\n",
     // A name that is no identifier, one that is a keyword of the module
     // system, and a keyframes name.
     "src/a.module.css":
       ".container { color: red; }\n.primary-btn { color: blue; }\n.default { color: green; }\n" +
       "@keyframes spin { to { rotate: 1turn; } }\n.x { animation: spin 1s; }\n",
     "src/entry.js": 'import * as s from "./a.module.css";\nexport default Object.keys(s);\n',
+    "better-css-modules.config.mjs": "export default { namedExports: true };\n",
+    "tsconfig.json": JSON.stringify({
+      compilerOptions: { module: "preserve", noEmit: true },
+      include: ["src"],
+      contentMappers: [{ package: "@better-css-modules/core", extensions: [".module.css"] }],
+    }),
   };
   for (const [name, content] of Object.entries(files)) {
     await fs.mkdir(path.dirname(path.join(dir, name)), { recursive: true });
     await fs.writeFile(path.join(dir, name), content);
   }
-  // The plugin reads the config file in the working directory.
-  previousCwd = process.cwd();
-  process.chdir(dir);
+  await fs.mkdir(path.join(dir, "node_modules/@better-css-modules"), { recursive: true });
+  const core = path.resolve(import.meta.dirname, "../../core");
+  await fs.symlink(core, path.join(dir, "node_modules/@better-css-modules/core"), "dir");
 });
 
 afterAll(async () => {
-  process.chdir(previousCwd);
   await fs.rm(dir, { recursive: true, force: true });
 });
 
-/** The names the generated .d.ts exports, besides the `__esModule` marker. */
-async function declaredNames(): Promise<string[]> {
-  const dts = await fs.readFile(path.join(dir, "__generated__/src/a.module.css.d.ts"), "utf-8");
-  return [...dts.matchAll(/^export \{ _\d+ as (.+) \};$/gm)]
-    .map(([, name]) => (name!.startsWith('"') ? (JSON.parse(name!) as string) : name!))
-    .sort();
+function declaredNames(): string[] {
+  const api = new API({ cwd: dir, runExternalCode: true });
+  try {
+    const tsconfig = path.join(dir, "tsconfig.json");
+    const { checker } = api
+      .createSnapshot({ openProjects: [tsconfig] })
+      .getConfiguredProject(tsconfig)!;
+    const module = checker.getSymbolOfSourceFile(path.join(dir, "src/a.module.css"))!;
+    return checker
+      .getExportsOfModule(module)
+      .map(({ name }) => name)
+      .filter((name) => name !== "__esModule")
+      .sort();
+  } finally {
+    api.close();
+  }
 }
 
 type Stats = { hasErrors(): boolean; toString(preset: "errors-only"): string };
@@ -92,21 +105,19 @@ describe("namedExports at runtime", () => {
           },
         ],
       },
-      plugins: [unplugin.webpack()],
     };
     const names = await runtimeNames(webpack(config), path.join(dir, "dist/webpack"));
     expect(names).toEqual(["container", "primary-btn", "spin", "x"]);
-    expect(await declaredNames()).toEqual(names);
+    expect(declaredNames()).toEqual(names);
   });
 
   it("declares what Rspack's built-in CSS exports", async () => {
     const config: RspackOptions = {
       ...nodeBuild("dist/rspack"),
       module: { rules: [{ test: /\.module\.css$/, type: "css/module" }] },
-      plugins: [unplugin.rspack()],
     };
     const names = await runtimeNames(rspack(config), path.join(dir, "dist/rspack"));
     expect(names).toEqual(["container", "primary-btn", "spin", "x"]);
-    expect(await declaredNames()).toEqual(names);
+    expect(declaredNames()).toEqual(names);
   });
 });

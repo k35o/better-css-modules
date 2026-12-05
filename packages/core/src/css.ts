@@ -61,7 +61,7 @@ interface ComposesDeclaration {
 
 /**
  * Everything the tool needs to know about one CSS Modules file, extracted in a
- * single pass. Type generation, usage analysis and checks all consume this.
+ * single pass. The content mapper, usage analysis and checks all consume this.
  */
 export interface CssModuleAnalysis {
   /** Absolute path of the file. */

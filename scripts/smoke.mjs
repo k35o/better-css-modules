@@ -139,8 +139,29 @@ function writeProject(project) {
   write(
     project,
     "src/card.ts",
-    'import styles from "./card.module.css";\n\nexport const card = styles.card;\n',
+    'import styles from "./card.module.css";\n\nexport const card: string = styles.card;\n',
   );
+  write(
+    project,
+    "tsconfig.json",
+    JSON.stringify({
+      compilerOptions: { strict: true, module: "preserve", target: "es2023", noEmit: true },
+      include: ["src"],
+      contentMappers: [{ package: "@better-css-modules/core", extensions: [".module.css"] }],
+    }),
+  );
+}
+
+function typeCheckSources(project) {
+  try {
+    run(
+      path.join(project, "node_modules/.bin/tsc"),
+      ["-p", "tsconfig.json", "--runExternalCode"],
+      project,
+    );
+  } catch {
+    problems.push(`tsc --runExternalCode in the ${path.basename(project)} project failed`);
+  }
 }
 
 /** Type-check `source` as a consumer would, under strict and nodenext. */
@@ -148,7 +169,7 @@ function typeCheck(project, source, { skipLibCheck = false } = {}) {
   write(project, "consumer.ts", source);
   write(
     project,
-    "tsconfig.json",
+    "tsconfig.consumer.json",
     JSON.stringify({
       compilerOptions: {
         strict: true,
@@ -163,7 +184,7 @@ function typeCheck(project, source, { skipLibCheck = false } = {}) {
     }),
   );
   try {
-    run(path.join(project, "node_modules/.bin/tsc"), ["-p", "tsconfig.json"], project);
+    run(path.join(project, "node_modules/.bin/tsc"), ["-p", "tsconfig.consumer.json"], project);
   } catch {
     problems.push(`tsc in the ${path.basename(project)} project failed`);
   }
@@ -178,16 +199,13 @@ function node(project, source) {
 // 3. Run the CLI, import every entry of core and type-check code that uses it.
 const cli = install("cli");
 writeProject(cli);
+typeCheckSources(cli);
 const bin = path.join(cli, "node_modules/.bin/better-css-modules");
 const version = run(bin, ["--version"], cli).trim();
 if (
   !version.startsWith(`better-css-modules/${packed["@better-css-modules/cli"].manifest.version} `)
 ) {
   problems.push(`better-css-modules --version printed "${version}"`);
-}
-run(bin, ["generate"], cli);
-if (!fs.existsSync(path.join(cli, "__generated__/src/card.module.css.d.ts"))) {
-  problems.push("better-css-modules generate wrote no .d.ts");
 }
 run(bin, ["check"], cli);
 node(
@@ -197,20 +215,18 @@ import * as core from "@better-css-modules/core";
 import * as internal from "@better-css-modules/core/internal";
 
 assert.equal(typeof core.check, "function");
-assert.equal(typeof internal.generateAndPrint, "function");
+assert.equal(typeof internal.createLayerWrapper, "function");
 `,
 );
 typeCheck(
   cli,
-  `import { check, generate, loadConfig, type Diagnostic } from "@better-css-modules/core";
-import { createLayerWrapper, generateAndPrint } from "@better-css-modules/core/internal";
+  `import { check, loadConfig, type Diagnostic } from "@better-css-modules/core";
+import { createLayerWrapper } from "@better-css-modules/core/internal";
 
 const config = await loadConfig({ config: "better-css-modules.config.mjs" });
-const { files }: { files: string[] } = await generate(config);
 const diagnostics: Diagnostic[] = (await check(config)).diagnostics;
-await generateAndPrint(config);
 createLayerWrapper(config);
-export { files, diagnostics };
+export { diagnostics };
 `,
 );
 

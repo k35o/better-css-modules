@@ -6,6 +6,4 @@ export { formatDiagnostic, formatGitHubAnnotation } from "./diagnostic.js";
 export type { Diagnostic } from "./diagnostic.js";
 export { exportTokens } from "./dtcg.js";
 export type { DtcgResolver, DtcgToken } from "./dtcg.js";
-export { generate } from "./dts.js";
-export type { GenerateResult } from "./dts.js";
 export type { RuleId } from "./rules.js";

@@ -1,3 +1,4 @@
+import { dts } from "../../scripts/dts.ts";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
@@ -25,7 +26,7 @@ export default defineConfig({
       // index.ts hands Turbopack this file's path; it is not imported.
       loader: "src/loader.ts",
     },
-    dts: { resolve: false },
+    dts: { ...dts, resolve: false },
     format: ["esm"],
     deps: {
       neverBundle: ["next"],

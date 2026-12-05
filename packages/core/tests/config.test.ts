@@ -42,7 +42,6 @@ const shown = (dir: string, name = CONFIG) => path.relative(process.cwd(), path.
 const DEFAULTS = {
   include: ["src/**/*.module.css"],
   exclude: [],
-  outDir: "__generated__",
   silent: false,
   namedExports: false,
   globalCss: [],
@@ -50,7 +49,7 @@ const DEFAULTS = {
 
 describe("defineConfig", () => {
   it("returns the config as written", () => {
-    const config = { outDir: "types" };
+    const config = { layer: "types" };
     expect(defineConfig(config)).toBe(config);
   });
 });
@@ -58,45 +57,52 @@ describe("defineConfig", () => {
 describe("loadConfig", () => {
   it("fills in the defaults, rooted at the cwd, when there is no config file", async () => {
     const dir = await project({});
-    expect(await loadConfig({ cwd: dir })).toEqual({ root: dir, file: null, ...DEFAULTS });
+    expect(await loadConfig({ cwd: dir })).toEqual({
+      root: dir,
+      file: null,
+      ...DEFAULTS,
+      tsconfig: path.join(dir, "tsconfig.json"),
+    });
   });
 
   it("fills in what the config file leaves out, rooted at the file's directory", async () => {
-    const dir = await withConfig('export default { outDir: "types", layer: "components" };\n');
+    const dir = await withConfig('export default { namedExports: true, layer: "components" };\n');
     expect(await loadConfig({ cwd: dir })).toEqual({
       root: dir,
       file: path.join(dir, CONFIG),
       ...DEFAULTS,
-      outDir: "types",
+      tsconfig: path.join(dir, "tsconfig.json"),
+      namedExports: true,
       layer: "components",
     });
   });
 
   it("takes a key whose value is undefined as left out", async () => {
     const dir = await withConfig(
-      "export default { include: undefined, outDir: undefined, silent: undefined, layer: undefined };\n",
+      "export default { include: undefined, silent: undefined, layer: undefined };\n",
     );
     expect(await loadConfig({ cwd: dir })).toEqual({
       root: dir,
       file: path.join(dir, CONFIG),
       ...DEFAULTS,
+      tsconfig: path.join(dir, "tsconfig.json"),
     });
   });
 
   it("reads TypeScript and CommonJS config files", async () => {
     const ts = await project({
       "better-css-modules.config.ts":
-        'const config: { outDir: string } = { outDir: "types" };\nexport default config;\n',
+        'const config: { layer: string } = { layer: "types" };\nexport default config;\n',
     });
-    expect(await loadConfig({ cwd: ts })).toMatchObject({ outDir: "types" });
+    expect(await loadConfig({ cwd: ts })).toMatchObject({ layer: "types" });
     const cjs = await project({
-      "better-css-modules.config.cjs": 'module.exports = { outDir: "types" };\n',
+      "better-css-modules.config.cjs": 'module.exports = { layer: "types" };\n',
     });
-    expect(await loadConfig({ cwd: cjs })).toMatchObject({ outDir: "types" });
+    expect(await loadConfig({ cwd: cjs })).toMatchObject({ layer: "types" });
     const cts = await project({
-      "better-css-modules.config.cts": 'export = { outDir: "types" };\n',
+      "better-css-modules.config.cts": 'export = { layer: "types" };\n',
     });
-    expect(await loadConfig({ cwd: cts })).toMatchObject({ outDir: "types" });
+    expect(await loadConfig({ cwd: cts })).toMatchObject({ layer: "types" });
   });
 
   const extensions = [".ts", ".mts", ".cts", ".js", ".mjs", ".cjs"];
@@ -108,8 +114,8 @@ describe("loadConfig", () => {
           rest.map((ext) => [
             `better-css-modules.config${ext}`,
             ext === ".cjs"
-              ? `module.exports = { outDir: "${ext}" };\n`
-              : `export default { outDir: "${ext}" };\n`,
+              ? `module.exports = { layer: "${ext}" };\n`
+              : `export default { layer: "${ext}" };\n`,
           ]),
         ),
       );
@@ -120,13 +126,13 @@ describe("loadConfig", () => {
 
   it("loads the file `config` names and roots the config at its directory", async () => {
     const dir = await project({
-      [CONFIG]: 'export default { outDir: "here" };\n',
-      [`app/${CONFIG}`]: 'export default { outDir: "there" };\n',
+      [CONFIG]: 'export default { layer: "here" };\n',
+      [`app/${CONFIG}`]: 'export default { layer: "there" };\n',
     });
     expect(await loadConfig({ cwd: dir, config: `app/${CONFIG}` })).toMatchObject({
       root: path.join(dir, "app"),
       file: path.join(dir, "app", CONFIG),
-      outDir: "there",
+      layer: "there",
     });
   });
 
@@ -144,10 +150,10 @@ describe("loadConfig", () => {
     ["better-css-modules.config.cjs", "module.exports ="],
     ["better-css-modules.config.ts", "export default"],
   ])("sees an edited %s on the next load", async (name, exportAs) => {
-    const dir = await project({ [name]: `${exportAs} { outDir: "before" };\n` });
-    expect(await loadConfig({ cwd: dir })).toMatchObject({ outDir: "before" });
-    await fs.writeFile(path.join(dir, name), `${exportAs} { outDir: "after" };\n`);
-    expect(await loadConfig({ cwd: dir })).toMatchObject({ outDir: "after" });
+    const dir = await project({ [name]: `${exportAs} { layer: "before" };\n` });
+    expect(await loadConfig({ cwd: dir })).toMatchObject({ layer: "before" });
+    await fs.writeFile(path.join(dir, name), `${exportAs} { layer: "after" };\n`);
+    expect(await loadConfig({ cwd: dir })).toMatchObject({ layer: "after" });
   });
 
   describe("rejects with a ConfigError", () => {
@@ -173,7 +179,7 @@ describe("loadConfig", () => {
     });
 
     it("when the config file has no default export", async () => {
-      const dir = await withConfig('export const outDir = "types";\n');
+      const dir = await withConfig('export const layer = "types";\n');
       expect(await failure(loadConfig({ cwd: dir }))).toBe(`${shown(dir)} has no default export`);
     });
 
@@ -196,8 +202,8 @@ describe("loadConfig", () => {
       ["include", '"src/**/*.module.css"', "an array of strings"],
       ["exclude", "[1]", "an array of strings"],
       ["globalCss", '"./src/global.css"', "an array of strings"],
-      ["outDir", "null", "a string"],
       ["layer", "1", "a string"],
+      ["tsconfig", "true", "a string"],
       ["silent", '"yes"', "a boolean"],
       ["namedExports", "1", "a boolean"],
     ])("when %s is %s", async (key, value, expected) => {
@@ -210,15 +216,6 @@ describe("loadConfig", () => {
 });
 
 describe("resolveConfig", () => {
-  it.each([
-    ["./types/", "types"],
-    ["types/deep", "types/deep"],
-    [".", "."],
-    ["./", "."],
-  ])("writes the outDir %s as %s", (outDir, expected) => {
-    expect(resolveConfig({ outDir }, "/project").outDir).toBe(expected);
-  });
-
   it.each([
     ["include", [""]],
     ["include", ["!"]],
@@ -246,16 +243,11 @@ describe("resolveConfig", () => {
     );
   });
 
-  it("takes an absolute outDir inside the root relative to it", () => {
-    expect(resolveConfig({ outDir: "/project/types" }, "/project").outDir).toBe("types");
+  it.each([
+    [undefined, "/project/tsconfig.json"],
+    ["tsconfig.app.json", "/project/tsconfig.app.json"],
+    ["../tsconfig.json", "/tsconfig.json"],
+  ])("resolves the tsconfig %s against the root", (tsconfig, expected) => {
+    expect(resolveConfig({ tsconfig }, "/project").tsconfig).toBe(expected);
   });
-
-  it.each(["..", "../types", "types/../../x", "/elsewhere/types", "/project-sibling"])(
-    "rejects the outDir %s, which is outside the root",
-    (outDir) => {
-      const resolve = () => resolveConfig({ outDir }, "/project");
-      expect(resolve).toThrow(ConfigError);
-      expect(resolve).toThrow(`outDir "${outDir}" is outside the project root /project`);
-    },
-  );
 });
