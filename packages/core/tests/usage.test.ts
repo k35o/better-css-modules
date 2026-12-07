@@ -7,10 +7,11 @@ import { type Diagnostic, sortDiagnostics } from "../src/diagnostic.js";
 import { findCssModules, loadCssModules } from "../src/project.js";
 import { analyzeUsage } from "../src/usage.js";
 import { tsCases } from "./fixtures/ts-cases.js";
+import { CONTENT_MAPPER, useContentMapper } from "./fixtures/typescript.js";
 
 /** The usage diagnostics of the project in `dir`, with the modules loaded from their real paths. */
-async function usageIn(dir: string): Promise<Diagnostic[]> {
-  const config = resolveConfig({ include: ["**/*.module.css"] }, dir);
+async function usageIn(dir: string, tsconfig?: string): Promise<Diagnostic[]> {
+  const config = resolveConfig({ include: ["**/*.module.css"], tsconfig }, dir);
   const files = await Promise.all((await findCssModules(config)).map((file) => fs.realpath(file)));
   const { modules } = await loadCssModules(files);
   const problems = await analyzeUsage(modules, config);
@@ -20,7 +21,10 @@ const created: string[] = [];
 
 // The temp dir is a symlink on macOS and is passed as such; diagnostics come
 // back with real paths, so comparisons go through `real`.
-async function project(files: Record<string, string>): Promise<{ dir: string; real: string }> {
+async function project(
+  files: Record<string, string>,
+  { contentMapper = true } = {},
+): Promise<{ dir: string; real: string }> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "bcm-usage-"));
   created.push(dir);
   for (const [name, content] of Object.entries(files)) {
@@ -28,6 +32,7 @@ async function project(files: Record<string, string>): Promise<{ dir: string; re
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, content, "utf-8");
   }
+  if (contentMapper) await useContentMapper(dir);
   return { dir, real: await fs.realpath(dir) };
 }
 
@@ -98,7 +103,7 @@ describe("analyzeUsage", () => {
     const { dir, real } = await project({
       "a.module.css": ".a {}",
       "a.tsx":
-        "import styles from './a.module.css';\nconst 見出し = 'a';\nexport const A = () => <div className={styles[見出し]} />;",
+        "import styles from './a.module.css';\nconst 見出し: string = 'a';\nexport const A = () => <div className={styles[見出し]} />;",
     });
     const [diagnostic] = await usageIn(dir);
     expect(diagnostic).toMatchObject({
@@ -110,9 +115,7 @@ describe("analyzeUsage", () => {
     });
   });
 
-  // oxc-resolver fails every resolution through a tsconfig it cannot read,
-  // relative imports included, which would make every module unused.
-  describe("a tsconfig.json it cannot resolve imports through", () => {
+  describe("the tsconfig", () => {
     const sources = {
       "src/a.module.css": ".a {}",
       "src/a.tsx":
@@ -123,6 +126,15 @@ describe("analyzeUsage", () => {
     const named = (real: string, file: string) =>
       path.relative(process.cwd(), path.join(real, file));
 
+    it("stops the check when it does not exist", async () => {
+      const { dir, real } = await project(sources);
+      await expect(usageIn(dir, "tsconfig.app.json")).rejects.toThrow(
+        new ConfigError(
+          `${named(real, "tsconfig.app.json")} does not exist: set tsconfig in the config to the tsconfig of the sources`,
+        ),
+      );
+    });
+
     it("stops the check with the reason when its extends does not resolve", async () => {
       const { dir, real } = await project({
         ...sources,
@@ -130,14 +142,25 @@ describe("analyzeUsage", () => {
       });
       await expect(usageIn(dir)).rejects.toThrow(ConfigError);
       await expect(usageIn(dir)).rejects.toThrow(
-        `${named(real, "tsconfig.json")} cannot be read, so imports cannot be resolved: Tsconfig not found @repo/typescript-config/next.json`,
+        /^\S+tsconfig\.json cannot be read: .*@repo\/typescript-config\/next\.json/,
+      );
+      await expect(usageIn(dir)).rejects.toThrow(named(real, "tsconfig.json"));
+    });
+
+    it("stops the check when it is not JSON", async () => {
+      const { dir, real } = await project({ ...sources, "tsconfig.json": "{ oops" });
+      await expect(usageIn(dir)).rejects.toThrow(
+        `${named(real, "tsconfig.json")} cannot be read: `,
       );
     });
 
-    it("stops the check when it is not JSON, also for one below the root", async () => {
-      const { dir, real } = await project({ ...sources, "src/tsconfig.json": "{ oops" });
+    it("stops the check when it does not give TypeScript the CSS Modules", async () => {
+      const { dir, real } = await project(
+        { ...sources, "tsconfig.json": "{}" },
+        { contentMapper: false },
+      );
       await expect(usageIn(dir)).rejects.toThrow(
-        `${named(real, "src/tsconfig.json")} cannot be read, so imports cannot be resolved: Failed to load tsconfig`,
+        `${named(real, "tsconfig.json")} does not give TypeScript the CSS Modules: add {"package":"@better-css-modules/core","extensions":[".module.css"]} to its contentMappers`,
       );
     });
 
@@ -150,6 +173,47 @@ describe("analyzeUsage", () => {
       });
       expect(summary).toMatchObject({ orphans: [], unused: [], unanalyzable: [] });
     });
+
+    it("reads the projects a solution tsconfig references", async () => {
+      const app = {
+        compilerOptions: { composite: true, module: "preserve", jsx: "preserve" },
+        include: ["src"],
+        contentMappers: [CONTENT_MAPPER],
+      };
+      const { dir, real } = await project({
+        "src/a.module.css": ".a {} .b {}",
+        "src/a.tsx": sources["src/a.tsx"],
+        "tsconfig.json": JSON.stringify({
+          files: [],
+          references: [{ path: "./tsconfig.app.json" }],
+        }),
+        "tsconfig.app.json": JSON.stringify(app),
+      });
+      expect(summarize(real, await usageIn(dir))).toMatchObject({
+        orphans: [],
+        unused: ["src/a.module.css:b"],
+        unanalyzable: [],
+      });
+    });
+
+    it("reads only the sources of the program", async () => {
+      const summary = await analyze({
+        "src/a.module.css": ".a {} .b {}",
+        "src/a.tsx": sources["src/a.tsx"],
+        "scripts/b.ts": "import styles from '../src/a.module.css';\nexport const b = styles.b;",
+        "tsconfig.json": '{"include":["src"]}',
+      });
+      expect(summary.unused).toEqual(["src/a.module.css:b"]);
+    });
+  });
+
+  it("narrows an index to the classes its type allows", async () => {
+    const summary = await analyze({
+      "a.module.css": ".primary {} .secondary {} .danger {}",
+      "a.tsx":
+        "import styles from './a.module.css';\ntype Variant = 'primary' | 'secondary';\nexport const A = ({ v }: { v: Variant }) => <div className={styles[v]} />;",
+    });
+    expect(summary).toMatchObject({ unused: ["a.module.css:danger"], unanalyzable: [] });
   });
 
   it("reports an escaping shorthand property once", async () => {

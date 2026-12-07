@@ -1,9 +1,9 @@
 # better-css-modules
 
-Types and design rules for CSS Modules. better-css-modules writes a `.d.ts` for every `.module.css`, and its `check` command holds the stylesheets to a few rules: every class is used, every module styles only its own classes, and every value comes from your design tokens. One config file drives the CLI and the bundler plugins.
+Types and design rules for CSS Modules. better-css-modules gives TypeScript the exact type of every `.module.css`, and its `check` command holds the stylesheets to a few rules: every class is used, every module styles only its own classes, and every value comes from your design tokens. One config file drives TypeScript, the CLI and the bundler plugins.
 
-- A `.d.ts` per `.module.css`, kept in one directory, with a declaration map so that go-to-definition opens the stylesheet
-- Unused classes and modules, found across the whole project, reported with `file:line:col` or as GitHub Actions annotations
+- The type of every `.module.css` straight from the stylesheet, through a TypeScript content mapper: no generated files, and go-to-definition opens the selector
+- Unused classes and modules, found through the TypeScript checker across the whole program, reported with `file:line:col` or as GitHub Actions annotations
 - Pure modules: no `:global`, ids, `!important` or document-wide at-rules
 - Design tokens read from your global CSS: raw values, misspelt tokens, tokens of the wrong kind and media queries off the breakpoints are reported
 - The tokens and their modes written out as a DTCG resolver document
@@ -12,23 +12,63 @@ Types and design rules for CSS Modules. better-css-modules writes a `.d.ts` for 
 
 ## Quick Start
 
-### Next.js (Turbopack)
-
 ```bash
-pnpm add -D @better-css-modules/cli @better-css-modules/core @better-css-modules/turbopack
+pnpm add -D @better-css-modules/cli @better-css-modules/core typescript
 ```
 
-The config file imports `defineConfig` from `@better-css-modules/core`, so install it next to the CLI and the integration.
+better-css-modules needs TypeScript 7.1 or later: core gives TypeScript the type of each stylesheet as a [content mapper](#types), and `check` reads how the sources use the classes through TypeScript's API.
 
-In `next.config.ts`, wrap the config in `withBetterCssModules`:
+Put the config in `better-css-modules.config.ts`, next to `package.json`:
+
+```ts
+import { defineConfig } from "@better-css-modules/core";
+
+export default defineConfig({
+  globalCss: ["./src/app/globals.css"],
+});
+```
+
+Every key is optional; see [Configuration](#configuration). The CSS Modules files are looked for in `src/**/*.module.css`; with the app directory at the root, set `include: ["app/**/*.module.css"]`.
+
+### TypeScript
+
+In `tsconfig.json`, list core as the content mapper of `.module.css`:
+
+```json
+{
+  "compilerOptions": {},
+  "contentMappers": [{ "package": "@better-css-modules/core", "extensions": [".module.css"] }]
+}
+```
+
+`import styles from "./page.module.css"` then has the classes of the stylesheet as its keys, and `styles.nope` is an error. A content mapper runs code from a package, so TypeScript asks for `--runExternalCode` to use one:
+
+```bash
+tsc --noEmit --runExternalCode
+```
+
+Without the flag, tsc stops with `TS18068: Content mappers require the '--runExternalCode' command line flag to be enabled`. TypeScript 7's language server in VS Code runs the content mapper in a trusted workspace. Without the `contentMappers` entry, the import falls back to the `*.module.css` declaration Next.js or Vite ships, under which every key is a string, and `check` stops: it reads usage through the same program.
+
+`check` reads the program of `tsconfig.json` next to the config, and the projects it references. Name another one with the `tsconfig` key.
+
+### Next.js (Turbopack)
+
+`next build` type-checks with tsc and does not pass `--runExternalCode`, so with a content mapper in `tsconfig.json` it stops at `TS18068`. Turn its type-check off and run tsc yourself, for example as `"typecheck": "next typegen && tsc --noEmit --runExternalCode"`:
 
 ```ts
 import type { NextConfig } from "next";
-import { withBetterCssModules } from "@better-css-modules/turbopack";
 
 const nextConfig: NextConfig = {
-  reactStrictMode: true,
+  typescript: { ignoreBuildErrors: true },
 };
+
+export default nextConfig;
+```
+
+To put every module in a [layer](#cascade-layers), install `@better-css-modules/turbopack` and wrap the config in `withBetterCssModules`:
+
+```ts
+import { withBetterCssModules } from "@better-css-modules/turbopack";
 
 export default withBetterCssModules(nextConfig);
 ```
@@ -43,39 +83,16 @@ const withMDX = createMDX();
 export default withBetterCssModules(withMDX(nextConfig));
 ```
 
-Keep it outermost. Put inside another wrapper, the function it returns is spread into a plain config object and lost: no types are generated, and nothing says so.
+Keep it outermost. Put inside another wrapper, the function it returns is spread into a plain config object and lost: no module is put in the layer, and nothing says so.
 
-It generates the types when Next.js loads its config in the development server or production build phase, as `next dev`, `next build` and `next typegen` do, and keeps them in sync in the development server phase, as during `next dev`. A config it cannot load stops Next.js.
-
-Put the config in `better-css-modules.config.ts`, next to `package.json`:
-
-```ts
-import { defineConfig } from "@better-css-modules/core";
-
-export default defineConfig({
-  globalCss: ["./src/app/globals.css"],
-});
-```
-
-Every key is optional; see [Configuration](#configuration). The CSS Modules files are looked for in `src/**/*.module.css`; with the app directory at the root, set `include: ["app/**/*.module.css"]`.
-
-Then let TypeScript find the generated types. With `rootDirs`, `import styles from "./page.module.css"` in `src/app/page.tsx` resolves to `__generated__/src/app/page.module.css.d.ts`. In `tsconfig.json`, add `rootDirs` and add `__generated__` to the entries already in `include`:
-
-```json
-{
-  "compilerOptions": {
-    "rootDirs": [".", "./__generated__"]
-  },
-  "include": ["src", "__generated__"]
-}
-```
-
-Without `rootDirs`, the import falls back to the `*.module.css` declaration Next.js ships, under which every key is a string: `styles.nope` type-checks, and nothing says the generated types are not in use.
+It reads the config when Next.js loads its own in the development server or production build phase, as `next dev` and `next build` do. A config it cannot load stops Next.js.
 
 ### Vite, webpack, Rspack, Rollup and esbuild
 
+To put every module in a [layer](#cascade-layers), add the plugin for your bundler:
+
 ```bash
-pnpm add -D @better-css-modules/cli @better-css-modules/core @better-css-modules/vite
+pnpm add -D @better-css-modules/vite
 # or @better-css-modules/webpack, /rspack, /rollup, /esbuild
 ```
 
@@ -89,7 +106,7 @@ export default defineConfig({
 });
 ```
 
-The plugins generate the types when a build starts and, when the config names a [layer](#cascade-layers), put every module in it. Their one option is the config file to use, relative to the working directory: `betterCssModules({ config: "apps/web/better-css-modules.config.ts" })`. Without it they read the `better-css-modules.config.*` in the working directory. The directory of the config file is the project root, and `include`, `outDir` and the search for sources stay inside it, so put the config in a directory that holds the stylesheets and the sources. Everything else goes in the config file, which the CLI reads too.
+The plugins put every module in the layer the config names, and leave the modules alone without one. Their one option is the config file to use, relative to the working directory: `betterCssModules({ config: "apps/web/better-css-modules.config.ts" })`. Without it they read the `better-css-modules.config.*` in the working directory. The directory of the config file is the project root, and `include` stays inside it, so put the config in a directory that holds the stylesheets. Everything else goes in the config file, which the CLI reads too.
 
 webpack's css-loader 7, with its default options, and Rspack's built-in CSS export each class by name and have no default export. With either, set `namedExports: true` in the config and import the module as a namespace or by name:
 
@@ -103,19 +120,15 @@ The packages are ESM only and need Node.js 24 or later. A CommonJS config can `r
 const betterCssModules = require("@better-css-modules/webpack").default;
 ```
 
-Set up `tsconfig.json` as for Next.js above.
-
 ### Run the checks
 
 ```bash
-better-css-modules generate                # write the .d.ts files
-better-css-modules generate --watch        # and keep them in sync with the stylesheets
 better-css-modules check                   # report problems
 better-css-modules check --format github   # as GitHub Actions annotations
 better-css-modules tokens                  # print the tokens as DTCG
 ```
 
-`check` looks at every file the config includes and every source file of the project, not only the ones a bundler happens to load:
+`check` looks at every file the config includes and every source file of the TypeScript program, not only the ones a bundler happens to load:
 
 ```
 src/Card.tsx:6:22 error usage/unanalyzable: a class is accessed dynamically here, so usage of src/badge.module.css cannot be determined
@@ -128,27 +141,26 @@ src/orphan.module.css:1:1 error usage/unused-module: src/orphan.module.css is ne
 
 Every command takes `--config <path>` to use another config file, relative to the working directory. They exit with:
 
-| Code | `generate`                                                          | `check`                                                                                                                                            | `tokens`                                                                               |
-| ---- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| 0    | The types are written, also when `include` matches no file          | No problems                                                                                                                                        | The document is printed                                                                |
-| 1    | A stylesheet does not parse; its `.d.ts` is left as it was          | Problems were found                                                                                                                                |                                                                                        |
-| 2    | It could not run: an unknown command or option, or a config mistake | It could not run: the same, an unknown `--format`, or `include` matches no file, the global CSS cannot be read, or it does not declare the `layer` | It could not run: the same, the global CSS cannot be read, or a token has no DTCG name |
+| Code | `check`                                                                                                                                                                                                                                                | `tokens`                                                                                                                     |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| 0    | No problems                                                                                                                                                                                                                                            | The document is printed                                                                                                      |
+| 1    | Problems were found                                                                                                                                                                                                                                    |                                                                                                                              |
+| 2    | It could not run: an unknown command or option, an unknown `--format`, a config mistake, `include` matches no file, the global CSS cannot be read or does not declare the `layer`, or the tsconfig is missing, cannot be read or has no content mapper | It could not run: an unknown command or option, a config mistake, the global CSS cannot be read, or a token has no DTCG name |
 
-`generate` prints its diagnostics to stderr, `check` its results and `tokens` its document to stdout. When the arguments or the config stop a command, it prints one line saying why to stderr, as an annotation with `--format github`.
+`check` prints its results and `tokens` its document to stdout. When the arguments or the config stop a command, it prints one line saying why to stderr, as an annotation with `--format github`.
 
 ## Workflow
 
-- **Ignore the generated types.** Add `__generated__/` (your `outDir`) to `.gitignore`. A fresh clone then type-checks once the types are generated.
-- **Generate before type-checking.** `"typecheck": "better-css-modules generate && tsc --noEmit"`. With Next.js, `next typegen` loads the config and generates them too: `"typecheck": "next typegen && tsc --noEmit"`.
-- **Check in CI.** Run `better-css-modules check --format github`, which annotates the pull request. `check` reads the stylesheets and the sources themselves; it needs no generated types.
+- **Type-check with the content mapper.** `"typecheck": "tsc --noEmit --runExternalCode"`. With Next.js, `next typegen` writes its route types first: `"typecheck": "next typegen && tsc --noEmit --runExternalCode"`.
+- **Check in CI.** Run `better-css-modules check --format github`, which annotates the pull request.
 - **Check once before a commit.** The CLI takes no file arguments, because a change to one file can leave a class in another unused. Run one check of the whole project when a stylesheet or a source changes. With lint-staged, or `staged` in Vite+, a function drops the list of files:
 
   ```ts
   "*.{css,ts,tsx,js,jsx}": () => "better-css-modules check",
   ```
 
-- **Run where the config lives.** The CLI, the plugins and `withBetterCssModules` read the `better-css-modules.config.*` in the working directory unless told another file. The directory of the config file is the project root: `include`, `exclude`, `outDir` and the paths in `globalCss` start there, and so does the search for source files.
-- **One config per app in a monorepo.** Give each app its own config and run `check` in each. A config holds one set of tokens and one layer, so a single config listing the global CSS of every app would let one app use another's tokens. The bundlers run in the app's directory and look for the config there, and the generated types mirror paths from the config's directory, which is what each app's `rootDirs` expects.
+- **Run where the config lives.** The CLI, the plugins and `withBetterCssModules` read the `better-css-modules.config.*` in the working directory unless told another file. The directory of the config file is the project root: `include`, `exclude`, `tsconfig` and the paths in `globalCss` start there. The content mapper reads the config nearest above each tsconfig.
+- **One config per app in a monorepo.** Give each app its own config and run `check` in each. A config holds one set of tokens and one layer, so a single config listing the global CSS of every app would let one app use another's tokens. The bundlers run in the app's directory and look for the config there.
 
 ## Configuration
 
@@ -160,33 +172,33 @@ import { defineConfig } from "@better-css-modules/core";
 export default defineConfig({
   include: ["src/**/*.module.css"],
   exclude: [],
-  outDir: "__generated__",
   silent: false,
   namedExports: false,
   globalCss: [],
   layer: undefined,
+  tsconfig: "tsconfig.json",
 });
 ```
 
-| Option         | Type       | Default                   | Description                                                                                                                                                                                           |
-| -------------- | ---------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `include`      | `string[]` | `["src/**/*.module.css"]` | Globs of the CSS Modules files                                                                                                                                                                        |
-| `exclude`      | `string[]` | `[]`                      | Globs of files and directories to leave out                                                                                                                                                           |
-| `outDir`       | `string`   | `"__generated__"`         | Directory of the generated `.d.ts` files, inside the project root; `"."` puts each next to its stylesheet                                                                                             |
-| `silent`       | `boolean`  | `false`                   | Leave out the progress lines: `generated N file(s)`, `generated:` and `removed:`, `watching for changes...` and `no problems found`. Diagnostics, the count of problems and errors are always printed |
-| `namedExports` | `boolean`  | `false`                   | Declare the classes as named exports instead of a default export; see [Generated types](#generated-types)                                                                                             |
-| `globalCss`    | `string[]` | `[]`                      | Global stylesheets that declare the design tokens and the layers, in cascade order: `./` or `../` paths relative to the config, or package specifiers; see [Global CSS](#global-css)                  |
-| `layer`        | `string`   | unset                     | Cascade layer the plugins put every module in; see [Cascade layers](#cascade-layers)                                                                                                                  |
+| Option         | Type       | Default                   | Description                                                                                                                                                                          |
+| -------------- | ---------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `include`      | `string[]` | `["src/**/*.module.css"]` | Globs of the CSS Modules files                                                                                                                                                       |
+| `exclude`      | `string[]` | `[]`                      | Globs of files and directories to leave out                                                                                                                                          |
+| `silent`       | `boolean`  | `false`                   | Leave out the line `check` prints when it finds no problem. Diagnostics, the count of problems and errors are always printed                                                         |
+| `namedExports` | `boolean`  | `false`                   | Declare the classes as named exports instead of a default export; see [Types](#types)                                                                                                |
+| `globalCss`    | `string[]` | `[]`                      | Global stylesheets that declare the design tokens and the layers, in cascade order: `./` or `../` paths relative to the config, or package specifiers; see [Global CSS](#global-css) |
+| `layer`        | `string`   | unset                     | Cascade layer the plugins put every module in; see [Cascade layers](#cascade-layers)                                                                                                 |
+| `tsconfig`     | `string`   | `"tsconfig.json"`         | The tsconfig whose program `check` reads for the usage of the classes, relative to the config; the projects it references are read too                                               |
 
 `include` and `exclude`:
 
 - A pattern is relative to the project root, the directory of the config file. A pattern that is empty, absolute or holds `..` is a mistake in the config.
 - An `exclude` pattern also leaves out everything beneath it: `src/legacy` excludes `src/legacy/**`.
 - A pattern in `include` that starts with `!` is an exclusion.
-- `node_modules` and the `outDir` are always left out. Only the `outDir` at the project root is: a directory of the same name further down is not.
+- `node_modules` is always left out.
 - Parentheses, brackets and braces are glob syntax. A Next.js route group is escaped, `"app/\\(marketing\\)/**/*.module.css"`, or reached through `app/**/*.module.css`.
 
-A config that cannot be loaded, has no default export, holds an unknown key, or gives a key a value of the wrong type stops every command with exit code 2, and so does an `outDir` outside the project root. A key set to `undefined` counts as unset.
+A config that cannot be loaded, has no default export, holds an unknown key, or gives a key a value of the wrong type stops every command with exit code 2. A key set to `undefined` counts as unset.
 
 ## Rules
 
@@ -275,9 +287,9 @@ src/bad.module.css:14:1 error invalid-disable: unknown directive "better-css-mod
 [better-css-modules] 8 problem(s)
 ```
 
-## Generated types
+## Types
 
-For `src/components/button.module.css` with the classes `.container` and `.primary-btn`, `generate` writes `__generated__/src/components/button.module.css.d.ts`:
+Core is a TypeScript content mapper: when a `.module.css` enters the program, TypeScript asks it what the stylesheet reads as. For `src/components/button.module.css` with the classes `.container` and `.primary-btn`, TypeScript sees:
 
 ```ts
 declare const styles: {
@@ -285,7 +297,6 @@ declare const styles: {
   readonly "primary-btn": string;
 };
 export default styles;
-//# sourceMappingURL=button.module.css.d.ts.map
 ```
 
 With `namedExports: true`, the classes are named exports, as webpack's css-loader and Rspack's built-in CSS export them:
@@ -296,14 +307,13 @@ export { _0 as container };
 declare const _1: string;
 export { _1 as "primary-btn" };
 export declare const __esModule: true;
-//# sourceMappingURL=button.module.css.d.ts.map
 ```
 
 `__esModule` makes TypeScript reject `import styles from`, which is `undefined` at runtime under those bundlers; import the module as a namespace (`import * as styles`) or by name (`import { container }`). A class named `default` or `__esModule` is left out of the type: css-loader exports `default` as `_default` while Rspack makes it the default export, so rename it.
 
-The `.d.ts` mirrors the path of the stylesheet relative to the project root. A stylesheet outside the root is refused rather than written somewhere outside `outDir`. `generate` also removes the `.d.ts` files it wrote for stylesheets that are gone or no longer included; a `.d.ts` it did not write stays.
+Each key maps back to the selector where the stylesheet first declares it, so go-to-definition on `styles.container`, or on `container` imported by name, opens the stylesheet at `.container`. Every `.module.css` TypeScript reads gets its type, whatever `include` says.
 
-Next to each `.d.ts` is its declaration map (`button.module.css.d.ts.map`). It ties each key to the selector where the key first appears, so go-to-definition on `styles.container`, or on `container` imported by name, opens the stylesheet at `.container` instead of the generated file.
+The content mapper reads `namedExports` from the `better-css-modules.config.*` nearest above the tsconfig, and TypeScript runs it again for every stylesheet when that file changes. A config it cannot load is reported on the `contentMappers` entry. A stylesheet that does not parse reads as a module without keys; `check` and the bundlers say why. The content mapper never reports a diagnostic of its own: after one, tsc would report no type error anywhere in the program.
 
 ### What the type contains
 
@@ -325,20 +335,18 @@ Where the two bundlers disagree (`:global { ... }` blocks, `@value`, a quoted `a
 
 ## Unused class detection
 
-`check` reads every `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs` file under the project root, and adds up how the sources use each CSS module:
+`check` reads the TypeScript program of the `tsconfig` the config names (`tsconfig.json` next to it by default) and of the projects it references, and adds up how the sources use each CSS module through the checker:
 
 - `usage/unused-class`: no source uses the class, whatever name it imports the module under.
 - `usage/unused-module`: no source imports the module.
-- `usage/unanalyzable`: a source uses the module in a way that hides which classes it uses: `styles[expr]`, `...rest`, a dynamic `import()`, the module object passed on as a value, an `export *` of it, a namespace import of a module that re-exports it, or a re-export of a re-export. A source that does not parse is reported too. Then `usage/unused-class` is not reported for that module, but the other rules are.
+- `usage/unanalyzable`: a source uses the module in a way that hides which classes it uses: an index whose type is not a union of string literals (`styles[name]` with `name: string`), `...rest`, the module object passed on as a value, an `export *` of it, or a dynamic `import()` that is not bound to a name. Then `usage/unused-class` is not reported for that module, but the other rules are.
 
-Default, namespace and named imports, destructuring, `export { default as styles } from` re-exports, tsconfig `paths` (the nearest `tsconfig.json` wins) and `composes` (a composed class is used whenever the composing class is, in this file or the file named by `from`) are all understood. ``styles[`size-${x}`]`` narrows the candidates to the names with that prefix and suffix instead of giving up.
+The checker follows imports, re-exports through any number of modules and aliases as tsc does: default, namespace and named imports, destructuring, `export { styles }` and `export default styles` of an import, namespace imports of a barrel, tsconfig `paths` and package `imports` all count. An index counts the classes its type allows: `styles[variant]` with `variant: "primary" | "secondary"` uses those two. ``styles[`size-${x}`]`` with `x: string` narrows the candidates to the names with that prefix and suffix instead of giving up. `composes` counts as well: a composed class is used whenever the composing class is, in this file or the file named by `from`.
 
 What it does not see, so that a module used only from there is reported as unused:
 
-- `require()`, and imports from `.vue`, `.svelte`, `.astro` or `.mdx` files.
-- Files in `node_modules`, in the `outDir`, and in directories whose name starts with a dot, such as `.storybook`. Build output (`dist`, `build`, `out`, `coverage`, `storybook-static`) is skipped too, but only at the project root: a `src/build` directory is read.
-- Re-exports through more than one module: a barrel that re-exports a barrel is `usage/unanalyzable`.
-- `.d.ts`, `.d.mts` and `.d.cts` files, including the generated types.
+- Files outside the program: those the tsconfig does not include, and JavaScript files without `allowJs`.
+- Files in `node_modules`, and `.d.ts`, `.d.mts` and `.d.cts` files.
 
 Only classes are checked. Ids, keyframes and view-transition classes are in the type but never reported as unused.
 
@@ -917,7 +925,7 @@ The wrapping has to happen before the CSS Modules transform. Builds in the tests
 
 | Package                                               | Description                                                                          |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| [@better-css-modules/cli](./packages/cli)             | The `generate`, `check` and `tokens` commands                                        |
+| [@better-css-modules/cli](./packages/cli)             | The `check` and `tokens` commands                                                    |
 | [@better-css-modules/core](./packages/core)           | `defineConfig` for the config file, and the API the CLI and the plugins are built on |
 | [@better-css-modules/turbopack](./packages/turbopack) | Next.js (Turbopack) integration                                                      |
 | [@better-css-modules/vite](./packages/vite)           | Vite plugin                                                                          |

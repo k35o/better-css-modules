@@ -1,7 +1,7 @@
 {
   "name": "@better-css-modules/core",
   "version": "0.5.0",
-  "description": "Analysis, type generation, unused-class detection, token checks, watcher and config for better-css-modules",
+  "description": "Content mapper, unused-class detection, token checks and config for better-css-modules",
   "keywords": [
     "css-modules",
     "design-tokens",
@@ -36,14 +36,11 @@
   },
   "dependencies": {
     "@csstools/css-syntax-patches-for-csstree": "1.1.14",
-    "chokidar": "5.0.0",
     "css-tree": "3.2.1",
     "jiti": "2.6.1",
-    "oxc-parser": "0.151.0",
     "oxc-resolver": "11.24.2",
     "picomatch": "4.0.7",
     "postcss": "8.5.31",
-    "source-map-js": "1.2.2",
     "tinyglobby": "0.2.17"
   },
   "devDependencies": {
@@ -51,9 +48,21 @@
     "@types/node": "24.12.0",
     "@types/picomatch": "4.0.2",
     "lightningcss": "1.33.0",
-    "oxc-walker": "1.1.1",
     "postcss-modules": "9.0.1",
-    "typescript": "7.0.2"
+    "typescript": "7.1.0-beta"
+  },
+  "peerDependencies": {
+    "typescript": ">=7.1.0-beta"
+  },
+  "typescript": {
+    "contentMapper": {
+      "compilerOptions": [],
+      "dynamicConfig": true,
+      "exec": [
+        "node",
+        "dist/mapper.mjs"
+      ]
+    }
   },
   "engines": {
     "node": ">=24"
