@@ -1,5 +1,12 @@
 # @better-css-modules/turbopack
 
+## 0.6.0
+
+### Patch Changes
+
+- Updated dependencies:
+  - @better-css-modules/core@0.6.0
+
 ## 0.5.0
 
 ### Patch Changes

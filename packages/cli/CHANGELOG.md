@@ -1,5 +1,22 @@
 # @better-css-modules/cli
 
+## 0.6.0
+
+### Minor Changes
+
+- The `baseline` option of the config makes `check` report, as `baseline`, every feature of the stylesheets that is not yet Baseline newly available, by the data of web-features, which the project installs: core takes it as an optional peer dependency, and `check` exits with 2 when the option is on without it. Every property, keyword of a value, function, unit, pseudo-class and pseudo-element, nesting `&` and at-rule, with what its prelude reads, is judged by its own status in web-features rather than by the feature it belongs to. `cursor` passes, and `baseline` can only be disabled on the next line. With the option off, as by default, `check` reports what it did before.
+
+### Patch Changes
+
+- The packages depend on the current releases of what they run with: core on oxc-parser 0.162.0, postcss 8.5.34, source-map-js 1.3.0, jiti 2.7.0 and @csstools/css-syntax-patches-for-csstree 1.1.17, the CLI on cac 7.1.1, and the bundler plugins on unplugin 3.7.0. What `check`, `generate` and the plugins report is the same as before.
+
+- `check` no longer stops with exit code 2 at a `tsconfig.json` whose `extends` cannot be loaded, such as a shared config package that is not installed. core moves to oxc-resolver 11.25.0, which skips that `extends` as TypeScript does and resolves imports through the rest of the tsconfig, its own `paths` included; only imports through `paths` that the missing config alone declares stay unresolved. A `tsconfig.json` that is not JSON still stops `check` with the reason.
+
+- `generate --watch` watches the stylesheets with chokidar 6. On macOS and Windows it watches each directory recursively through `fs.watch`, so a large project no longer runs into `EBADF` on macOS, and a burst of changes is checked against the files on disk before a `.d.ts` is written. The files it watches and the `.d.ts` files it writes are the same as before.
+
+- Updated dependencies:
+  - @better-css-modules/core@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes
