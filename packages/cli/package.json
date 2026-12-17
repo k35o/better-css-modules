@@ -28,7 +28,7 @@
   },
   "dependencies": {
     "@better-css-modules/core": "workspace:*",
-    "cac": "7.0.0"
+    "cac": "7.1.1"
   },
   "devDependencies": {
     "@types/node": "24.12.0"

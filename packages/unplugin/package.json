@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@better-css-modules/core": "workspace:*",
-    "unplugin": "3.0.0"
+    "unplugin": "3.7.0"
   },
   "devDependencies": {
     "@rspack/core": "2.2.6",
