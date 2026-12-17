@@ -28,12 +28,6 @@ catalog:
 overrides:
   vite@*: "catalog:"
 
-peerDependencyRules:
-  allowAny:
-    - vite
-  allowedVersions:
-    vite: "*"
-
 minimumReleaseAgeExclude:
   - vite-plus
   - "@voidzero-dev/vite-plus-*"
