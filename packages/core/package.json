@@ -36,7 +36,7 @@
   },
   "dependencies": {
     "@csstools/css-syntax-patches-for-csstree": "1.1.17",
-    "chokidar": "5.0.0",
+    "chokidar": "6.0.1",
     "css-tree": "3.2.1",
     "jiti": "2.7.0",
     "oxc-parser": "0.162.0",
