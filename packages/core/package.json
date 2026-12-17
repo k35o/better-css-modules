@@ -1,6 +1,6 @@
 {
   "name": "@better-css-modules/core",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Content mapper, unused-class detection, token checks and config for better-css-modules",
   "keywords": [
     "css-modules",
@@ -35,20 +35,20 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@csstools/css-syntax-patches-for-csstree": "1.1.14",
+    "@csstools/css-syntax-patches-for-csstree": "1.1.17",
     "css-tree": "3.2.1",
-    "jiti": "2.6.1",
-    "oxc-resolver": "11.24.2",
+    "jiti": "2.7.0",
+    "oxc-resolver": "11.25.0",
     "picomatch": "4.0.7",
-    "postcss": "8.5.31",
+    "postcss": "8.5.34",
     "tinyglobby": "0.2.17"
   },
   "devDependencies": {
     "@types/css-tree": "3.2.0",
-    "@types/node": "24.12.0",
-    "@types/picomatch": "4.0.2",
+    "@types/node": "24.19.5",
+    "@types/picomatch": "4.0.3",
     "lightningcss": "1.33.0",
-    "postcss-modules": "9.0.1",
+    "postcss-modules": "9.1.4",
     "typescript": "7.1.0-beta",
     "web-features": "3.49.0"
   },

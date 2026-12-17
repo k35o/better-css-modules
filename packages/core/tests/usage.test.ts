@@ -135,20 +135,19 @@ describe("analyzeUsage", () => {
       );
     });
 
-    it("stops the check with the reason when its extends does not resolve", async () => {
-      const { dir, real } = await project({
+    it("resolves imports through the rest of one whose extends does not resolve", async () => {
+      const summary = await analyze({
         ...sources,
-        "tsconfig.json": '{"extends":"@repo/typescript-config/next.json"}',
+        "src/b.tsx": "import styles from '@/a.module.css';\nexport const b = styles.a;",
+        "tsconfig.json":
+          '{"extends":"@repo/typescript-config/next.json","compilerOptions":{"paths":{"@/*":["./src/*"]}}}',
       });
-      await expect(usageIn(dir)).rejects.toThrow(ConfigError);
-      await expect(usageIn(dir)).rejects.toThrow(
-        /^\S+tsconfig\.json cannot be read: .*@repo\/typescript-config\/next\.json/,
-      );
-      await expect(usageIn(dir)).rejects.toThrow(named(real, "tsconfig.json"));
+      expect(summary).toMatchObject({ orphans: [], unused: [], unanalyzable: [], other: [] });
     });
 
     it("stops the check when it is not JSON", async () => {
       const { dir, real } = await project({ ...sources, "tsconfig.json": "{ oops" });
+      await expect(usageIn(dir)).rejects.toThrow(ConfigError);
       await expect(usageIn(dir)).rejects.toThrow(
         `${named(real, "tsconfig.json")} cannot be read: `,
       );

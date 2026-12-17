@@ -116,7 +116,11 @@ function openProjects(
   const snapshot = api.createSnapshot({ openProjects: files });
   const projects = files.map((file) => {
     const project = snapshot.getConfiguredProject(file);
-    const error = project ? project.parsedCommandLine.errors[0]?.text : "it cannot be opened";
+    // TypeScript skips an extends it cannot find and reads the rest; only a tsconfig
+    // that does not parse, whose settings are all lost, has syntax errors below 2000.
+    const error = project
+      ? project.parsedCommandLine.errors.find(({ code }) => code < 2000)?.text
+      : "it cannot be opened";
     if (error !== undefined) throw new ConfigError(`${rel(file)} cannot be read: ${error}`);
     return project!;
   });

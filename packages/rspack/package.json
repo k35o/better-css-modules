@@ -1,6 +1,6 @@
 {
   "name": "@better-css-modules/rspack",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Rspack plugin for better-css-modules",
   "keywords": [
     "css-modules",
@@ -33,11 +33,11 @@
   },
   "dependencies": {
     "@better-css-modules/core": "workspace:*",
-    "unplugin": "3.0.0"
+    "unplugin": "3.7.0"
   },
   "devDependencies": {
     "@better-css-modules/unplugin": "workspace:*",
-    "@rspack/core": "2.2.6"
+    "@rspack/core": "2.3.7"
   },
   "peerDependencies": {
     "@rspack/core": "^1.0.0 || ^2.0.0"
