@@ -8,6 +8,7 @@ Types and design rules for CSS Modules. better-css-modules writes a `.d.ts` for 
 - Design tokens read from your global CSS: raw values, misspelt tokens, tokens of the wrong kind and media queries off the breakpoints are reported
 - The tokens and their modes written out as a DTCG resolver document
 - Cascade layers: name one, and the bundler plugins put every module in it
+- Baseline: turn it on, and every feature not yet Baseline newly available is reported, by the data of web-features
 - Vite, webpack, Rspack, Rollup, esbuild and Next.js (Turbopack)
 
 ## Quick Start
@@ -128,11 +129,11 @@ src/orphan.module.css:1:1 error usage/unused-module: src/orphan.module.css is ne
 
 Every command takes `--config <path>` to use another config file, relative to the working directory. They exit with:
 
-| Code | `generate`                                                          | `check`                                                                                                                                            | `tokens`                                                                               |
-| ---- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| 0    | The types are written, also when `include` matches no file          | No problems                                                                                                                                        | The document is printed                                                                |
-| 1    | A stylesheet does not parse; its `.d.ts` is left as it was          | Problems were found                                                                                                                                |                                                                                        |
-| 2    | It could not run: an unknown command or option, or a config mistake | It could not run: the same, an unknown `--format`, or `include` matches no file, the global CSS cannot be read, or it does not declare the `layer` | It could not run: the same, the global CSS cannot be read, or a token has no DTCG name |
+| Code | `generate`                                                          | `check`                                                                                                                                                                                                | `tokens`                                                                               |
+| ---- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| 0    | The types are written, also when `include` matches no file          | No problems                                                                                                                                                                                            | The document is printed                                                                |
+| 1    | A stylesheet does not parse; its `.d.ts` is left as it was          | Problems were found                                                                                                                                                                                    |                                                                                        |
+| 2    | It could not run: an unknown command or option, or a config mistake | It could not run: the same, an unknown `--format`, or `include` matches no file, the global CSS cannot be read, it does not declare the `layer`, or `baseline` is on and web-features is not installed | It could not run: the same, the global CSS cannot be read, or a token has no DTCG name |
 
 `generate` prints its diagnostics to stderr, `check` its results and `tokens` its document to stdout. When the arguments or the config stop a command, it prints one line saying why to stderr, as an annotation with `--format github`.
 
@@ -165,6 +166,7 @@ export default defineConfig({
   namedExports: false,
   globalCss: [],
   layer: undefined,
+  baseline: false,
 });
 ```
 
@@ -177,6 +179,7 @@ export default defineConfig({
 | `namedExports` | `boolean`  | `false`                   | Declare the classes as named exports instead of a default export; see [Generated types](#generated-types)                                                                                             |
 | `globalCss`    | `string[]` | `[]`                      | Global stylesheets that declare the design tokens and the layers, in cascade order: `./` or `../` paths relative to the config, or package specifiers; see [Global CSS](#global-css)                  |
 | `layer`        | `string`   | unset                     | Cascade layer the plugins put every module in; see [Cascade layers](#cascade-layers)                                                                                                                  |
+| `baseline`     | `boolean`  | `false`                   | Report every feature that is not Baseline newly available, by the data of web-features, which the project installs; see [Baseline](#baseline)                                                         |
 
 `include` and `exclude`:
 
@@ -190,7 +193,7 @@ A config that cannot be loaded, has no default export, holds an unknown key, or 
 
 ## Rules
 
-Every problem is an error. The rules of a check are named after it (`usage/`, `pure/`, `tokens/`, `layer/`); a stylesheet that is itself broken gets a plain name.
+Every problem is an error. The rules of a check are named after it (`usage/`, `pure/`, `tokens/`, `layer/`, and `baseline`, a check of one rule); a stylesheet that is itself broken gets a plain name.
 
 | Rule                                                     | Reported at                                                                              | Disable                                                                           |
 | -------------------------------------------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
@@ -212,6 +215,7 @@ Every problem is an error. The rules of a check are named after it (`usage/`, `p
 | [`tokens/breakpoint`](#breakpoints)                      | The width in `@media`, or the token                                                      | Next line or file-wide                                                            |
 | [`layer/nested`](#cascade-layers)                        | The module's own `@layer`                                                                | Next line or file-wide                                                            |
 | [`layer/composes`](#cascade-layers)                      | The `composes`                                                                           | Never: the plugins stop the build at `composes` in a layer                        |
+| [`baseline`](#baseline)                                  | The property, value, function, unit, selector or at-rule                                 | Next line, so that each use keeps its own reason                                  |
 | `syntax`                                                 | Where postcss or css-tree stopped, or a selector that is empty or ends with a combinator | Never: the bundlers cannot read the stylesheet either                             |
 | `invalid-composes`                                       | The `composes`                                                                           | Never: lightningcss rejects `composes` outside a top-level rule of a single class |
 | `invalid-disable`                                        | The comment                                                                              | Never: fix or remove the disable comment                                          |
@@ -242,6 +246,7 @@ Every problem is an error. The rules of a check are named after it (`usage/`, `p
 - `better-css-modules-disable` silences them in the whole file. It goes before the first rule, at-rule or declaration; only comments may come before it.
 - Name the rules separated by commas or spaces, then give the reason after `--`. Both are required.
 - `usage/unused-module` and `usage/unanalyzable` take only the file-wide form, written in the stylesheet. A module whose `usage/unanalyzable` is disabled counts every class as used.
+- `baseline` takes only the next-line form.
 - The comments work the same in the project's own global CSS.
 
 A comment that cannot be followed silences nothing and is reported as `invalid-disable`. So is a comment that silences nothing: one left behind after a fix, one with a blank line before its target, one naming a rule that does not report there. They are checked once everything else is. In `src/bad.module.css`:
@@ -912,6 +917,33 @@ The wrapping has to happen before the CSS Modules transform. Builds in the tests
 
   export default config;
   ```
+
+## Baseline
+
+Turn on `baseline`, and `check` reports every feature of the stylesheets that is not yet [Baseline](https://web.dev/baseline) newly available: one that a core browser (Chrome, Edge, Firefox or Safari, on the desktop or the phone) does not ship.
+
+```ts
+import { defineConfig } from "@better-css-modules/core";
+
+export default defineConfig({
+  baseline: true,
+});
+```
+
+The data comes from [web-features](https://github.com/web-platform-dx/web-features), which the project installs next to better-css-modules (`npm install -D web-features`). `check` exits with 2 when `baseline` is on and web-features is not installed. A browser's new release counts once web-features ships it, so update web-features to see it.
+
+```
+src/code.module.css:32:3 error baseline: the property forced-color-adjust has limited availability, not in Safari, Safari on iOS (web-features: forced-colors)
+```
+
+- Every property, keyword of a property's value, function, unit, pseudo-class and pseudo-element, nesting `&`, and at-rule is judged, and so is what an at-rule's prelude reads: media features and range syntax, `style()` and `scroll-state()` in `@container`, `layer()` in `@import`, and the descriptors of `@font-face` and the other global at-rules.
+- Each is judged by its own status in web-features, not by the feature it belongs to. `text-autospace: normal` passes and `text-autospace: auto` is reported, though both belong to `text-autospace`.
+- A property of limited availability is reported once, not again for its values, and so is an at-rule.
+- `cursor` passes: a device without a pointer has no cursor to show, and nothing breaks there.
+- In a custom property, a word names no property and is not judged; its functions and units are.
+- What web-features does not map passes, such as a prefixed property.
+- `@supports` does not hold a report back. Where the fallback is deliberate, disable the line and say why.
+- The project's own global CSS is checked as well; another tool's at-rules there, such as Tailwind's `@theme`, are left alone.
 
 ## Packages
 

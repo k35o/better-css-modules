@@ -53,7 +53,16 @@
     "lightningcss": "1.33.0",
     "oxc-walker": "1.1.1",
     "postcss-modules": "9.0.1",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "web-features": "3.49.0"
+  },
+  "peerDependencies": {
+    "web-features": "^3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "web-features": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=24"

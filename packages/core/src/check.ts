@@ -7,6 +7,7 @@ import {
   checkBreakpointToken,
   checkMediaQuery,
 } from "./breakpoint.js";
+import { type Baseline, checkBaseline, loadBaseline } from "./baseline.js";
 import { ConfigError, type ResolvedConfig } from "./config.js";
 import { type CssModuleAnalysis, paramsStart, type SourcePosition, valueStart } from "./css.js";
 import { find, lexer, parse, property, walk } from "./csstree.js";
@@ -154,6 +155,7 @@ interface Context {
   global: GlobalCssFile | null;
   /** The layer the bundler plugins put a module in. */
   layer: Layer | undefined;
+  baseline: Baseline | null;
 }
 
 /** A value under check for one category. */
@@ -187,8 +189,8 @@ export interface CheckResult {
 /**
  * Check the project: every CSS Modules file the config includes, how the
  * sources use them, and the project's own global CSS. Throws ConfigError when
- * include matches no file, the global CSS cannot be read, or it does not
- * declare the layer.
+ * include matches no file, the global CSS cannot be read, it does not declare
+ * the layer, or baseline is on and web-features is not installed.
  */
 export async function check(config: ResolvedConfig): Promise<CheckResult> {
   const files = await findCssModules(config);
@@ -199,6 +201,7 @@ export async function check(config: ResolvedConfig): Promise<CheckResult> {
   }
   const globalCss = await loadGlobalCss(config);
   const layer = config.layer === undefined ? undefined : resolveLayer(config.layer, globalCss);
+  const baseline = config.baseline ? await loadBaseline() : null;
   // Resolved imports come back as real paths, so the usage analysis needs the
   // modules at theirs; a file reached through a symlink as well is one module.
   const real = [...new Set(files.map((file) => fs.realpathSync(file)))];
@@ -212,9 +215,10 @@ export async function check(config: ResolvedConfig): Promise<CheckResult> {
         globalCss,
         layer,
         usage.filter(({ module }) => module === analysis.file),
+        baseline,
       ),
     ),
-    ...checkGlobalCss(globalCss),
+    ...checkGlobalCss(globalCss, baseline),
   ];
   const declared = new Set([...globalCss.tokens.values()].map(({ category }) => category));
   return {
@@ -239,7 +243,8 @@ export async function check(config: ResolvedConfig): Promise<CheckResult> {
  * category prefix, which is internal to it. A module cannot declare either kind
  * of name. `composes` outside a top-level rule of a single local class is
  * reported, which lightningcss rejects. With a layer, what wrapping the module in it would
- * break is reported too. The usage problems found about the module are
+ * break is reported too, and with a baseline, every feature of limited
+ * availability. The usage problems found about the module are
  * passed in, so that its disable comments apply to them as well. Pure: reads
  * nothing but its arguments.
  */
@@ -248,9 +253,10 @@ export function checkCss(
   globalCss: GlobalCss,
   layer?: Layer,
   usage: UsageProblem[] = [],
+  baseline: Baseline | null = null,
 ): Diagnostic[] {
   const disabled = readDisableComments(analysis.root, analysis.file);
-  const context = contextOf(analysis.file, globalCss, null, layer);
+  const context = contextOf(analysis.file, globalCss, null, baseline, layer);
   const diagnostics = sortDiagnostics([
     ...checkRoot(analysis.root, context, disabled.keep),
     ...usage.flatMap(({ node, diagnostic }) => disabled.keep(node, [diagnostic])),
@@ -277,16 +283,20 @@ export function checkCss(
 
 /**
  * Check the project's own stylesheets of the global CSS: their declarations
- * are held to the tokens like a module's, and a mode may only override a
- * token. A package's stylesheets are left to the package. Pure.
+ * are held to the tokens like a module's and, with a baseline, to it; a mode
+ * may only override a token. A package's stylesheets are left to the package.
+ * Pure.
  */
-export function checkGlobalCss(globalCss: GlobalCss): Diagnostic[] {
+export function checkGlobalCss(
+  globalCss: GlobalCss,
+  baseline: Baseline | null = null,
+): Diagnostic[] {
   return sortDiagnostics(
     globalCss.files
       .filter(({ checked }) => checked)
       .flatMap((file) => {
         const disabled = readDisableComments(file.root, file.file);
-        const context = contextOf(file.file, globalCss, file);
+        const context = contextOf(file.file, globalCss, file, baseline);
         return [...checkRoot(file.root, context, disabled.keep), ...disabled.problems()];
       }),
   );
@@ -296,6 +306,7 @@ function contextOf(
   file: string,
   globalCss: GlobalCss,
   global: GlobalCssFile | null,
+  baseline: Baseline | null,
   layer?: Layer,
 ): Context {
   const restrictions = new Map<TokenCategory, Restriction>();
@@ -318,6 +329,7 @@ function contextOf(
     breakpoints,
     global,
     layer,
+    baseline,
   };
 }
 
@@ -342,6 +354,7 @@ function checkRoot(root: Root, context: Context, disabled: Keep): Diagnostic[] {
   // The global CSS styles the page; only a module is held to the pure rules.
   if (!context.global) checkPure(root, context.file, keep);
   if (context.layer) checkLayer(root, context.file, context.layer, keep);
+  if (context.baseline) checkBaseline(root, context.file, context.baseline, keep);
   if (context.tokens.size > 0 || context.global) {
     root.walkDecls((declaration) => keep(declaration, checkDeclaration(declaration, context)));
   }

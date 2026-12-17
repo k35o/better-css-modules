@@ -344,6 +344,9 @@ importers:
       typescript:
         specifier: 7.0.2
         version: 7.0.2
+      web-features:
+        specifier: 3.49.0
+        version: 3.49.0
 
   packages/esbuild:
     dependencies:
@@ -3040,6 +3043,9 @@ packages:
     resolution: {integrity: sha512-6i/00NBjP4yGPs+caKSyRfpTF/8Torsu0MOW3mMzIbhgISFder8i7xbqgHlLMwJrdiN8ndBV3UA1/AfzPSr+jg==}
     engines: {node: '>=10.13.0'}
 
+  web-features@3.49.0:
+    resolution: {integrity: sha512-A8ggHU7S/x1ZmgVI3fj+LjrDR7QN1kGWgkm3zhyloZzFFr3DdaOIyedSiX937+R/CoBFcyMJLK9baHAyxbjhWw==}
+
   webpack-sources@3.5.1:
     resolution: {integrity: sha512-jyuiGJdtvY434z5bUZrjz67v76/ePNvFZTp9Mdz29IlH4+GPsgyGjiv0fKI+M7BdkU6ADjulUcKAd3tUK3WlEw==}
     engines: {node: '>=10.13.0'}
@@ -5047,6 +5053,8 @@ snapshots:
   watchpack@2.5.2:
     dependencies:
       graceful-fs: 4.2.11
+
+  web-features@3.49.0: {}
 
   webpack-sources@3.5.1: {}
 

@@ -2,9 +2,9 @@ import { tokenCategories, type TokenCategory } from "./tokens.js";
 
 /**
  * How a disable comment can name a rule: in either form, only in the
- * file-wide one, or never, for the reason given.
+ * next-line one, only in the file-wide one, or never, for the reason given.
  */
-type Disabling = "either" | "file-wide" | { never: string };
+type Disabling = "either" | "next-line" | "file-wide" | { never: string };
 
 /** Every rule but the token categories, with how it can be disabled. */
 const RULES = {
@@ -23,6 +23,7 @@ const RULES = {
   "tokens/internal": "either",
   "tokens/declaration": "either",
   "layer/nested": "either",
+  baseline: "next-line",
   "layer/composes": { never: "the plugins stop the build at composes in a layer" },
   syntax: { never: "the bundlers cannot read the stylesheet either" },
   "invalid-composes": { never: "the bundlers reject composes there" },
@@ -45,6 +46,9 @@ export function problemDisabling(rule: string, fileWide: boolean): string | null
   if (typeof disabling === "object") return `${rule} cannot be disabled: ${disabling.never}`;
   if (disabling === "file-wide" && !fileWide) {
     return `${rule} can only be disabled file-wide: write better-css-modules-disable at the top of the file`;
+  }
+  if (disabling === "next-line" && fileWide) {
+    return `${rule} can only be disabled on the next line: write better-css-modules-disable-next-line above each one, with its own reason`;
   }
   return null;
 }
