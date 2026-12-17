@@ -1,4 +1,3 @@
-import { dts } from "../../scripts/dts.ts";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
@@ -24,7 +23,7 @@ export default defineConfig({
     entry: {
       index: "src/index.ts",
     },
-    dts,
+    dts: true,
     format: ["esm"],
   },
   test: {
