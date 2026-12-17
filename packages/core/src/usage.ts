@@ -591,10 +591,9 @@ class Resolvers {
 
 /**
  * The resolver reads the tsconfig at its first resolution, and one it cannot
- * read (an `extends` that does not resolve, a syntax error) fails every
- * resolution after it, relative imports included, which would leave every
- * module unused. Resolving the tsconfig itself, a file that exists, fails for
- * that reason only.
+ * read (a syntax error) fails every resolution after it, relative imports
+ * included, which would leave every module unused. Resolving the tsconfig
+ * itself, a file that exists, fails for that reason only.
  */
 function checkTsconfig(resolver: ResolverFactory, tsconfig: string): void {
   const { error } = resolver.sync(path.dirname(tsconfig), `./${path.basename(tsconfig)}`);
