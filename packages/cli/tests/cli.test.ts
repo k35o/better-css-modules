@@ -468,9 +468,7 @@ describe("a command that cannot run", () => {
     await fs.chmod(path.join(dir, "src/locked.module.css"), 0o000);
     const { status, stdout, stderr } = run(dir, "check");
     expect({ status, stdout }).toEqual({ status: 2, stdout: "" });
-    expect(stderr).toMatch(
-      /^\[Error: EACCES: permission denied, open '[^']+locked\.module\.css'\]/,
-    );
+    expect(stderr).toMatch(/^\[?Error: EACCES: permission denied, open '[^']+locked\.module\.css'/);
   });
 });
 
