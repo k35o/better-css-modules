@@ -37,7 +37,7 @@
   },
   "devDependencies": {
     "@better-css-modules/unplugin": "workspace:*",
-    "webpack": "5.111.1"
+    "webpack": "5.113.0"
   },
   "peerDependencies": {
     "webpack": "^5.0.0"
