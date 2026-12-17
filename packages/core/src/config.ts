@@ -27,6 +27,11 @@ export interface Config {
    * relative to the config; its project references are read too.
    */
   tsconfig?: string;
+  /**
+   * Report every feature that is not Baseline newly available, by the data of
+   * web-features, which the project installs alongside.
+   */
+  baseline?: boolean;
 }
 
 /** The config with its defaults filled in, checked, and tied to the project root. */
@@ -43,6 +48,7 @@ export interface ResolvedConfig {
   layer?: string;
   /** Absolute path. */
   tsconfig: string;
+  baseline: boolean;
 }
 
 /** A mistake in the config or the files it names, which stops a command or a build. */
@@ -134,6 +140,7 @@ export function resolveConfig(
     "globalCss",
     "layer",
     "tsconfig",
+    "baseline",
   ] satisfies (keyof Config)[];
   for (const key of Object.keys(input)) {
     if (!(keys as string[]).includes(key)) fail(`unknown key "${key}"`);
@@ -187,6 +194,7 @@ export function resolveConfig(
     globalCss: strings("globalCss", []),
     ...(layer === undefined ? {} : { layer }),
     tsconfig: path.resolve(root, string("tsconfig") ?? "tsconfig.json"),
+    baseline: boolean("baseline"),
   };
 }
 

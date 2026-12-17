@@ -11,4 +11,4 @@ const syntax = csstree.fork({
 });
 
 export const { parse, generate, lexer } = syntax;
-export const { walk, find, ident, property } = csstree;
+export const { walk, find, ident, property, tokenize, tokenTypes } = csstree;

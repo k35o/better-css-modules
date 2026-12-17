@@ -49,10 +49,17 @@
     "@types/picomatch": "4.0.2",
     "lightningcss": "1.33.0",
     "postcss-modules": "9.0.1",
-    "typescript": "7.1.0-beta"
+    "typescript": "7.1.0-beta",
+    "web-features": "3.49.0"
   },
   "peerDependencies": {
-    "typescript": ">=7.1.0-beta"
+    "typescript": ">=7.1.0-beta",
+    "web-features": "^3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "web-features": {
+      "optional": true
+    }
   },
   "typescript": {
     "contentMapper": {

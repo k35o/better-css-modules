@@ -45,6 +45,7 @@ const DEFAULTS = {
   silent: false,
   namedExports: false,
   globalCss: [],
+  baseline: false,
 };
 
 describe("defineConfig", () => {
@@ -66,7 +67,9 @@ describe("loadConfig", () => {
   });
 
   it("fills in what the config file leaves out, rooted at the file's directory", async () => {
-    const dir = await withConfig('export default { namedExports: true, layer: "components" };\n');
+    const dir = await withConfig(
+      'export default { namedExports: true, layer: "components", baseline: true };\n',
+    );
     expect(await loadConfig({ cwd: dir })).toEqual({
       root: dir,
       file: path.join(dir, CONFIG),
@@ -74,6 +77,7 @@ describe("loadConfig", () => {
       tsconfig: path.join(dir, "tsconfig.json"),
       namedExports: true,
       layer: "components",
+      baseline: true,
     });
   });
 
@@ -206,6 +210,7 @@ describe("loadConfig", () => {
       ["tsconfig", "true", "a string"],
       ["silent", '"yes"', "a boolean"],
       ["namedExports", "1", "a boolean"],
+      ["baseline", '"newly"', "a boolean"],
     ])("when %s is %s", async (key, value, expected) => {
       const dir = await withConfig(`export default { ${key}: ${value} };\n`);
       expect(await failure(loadConfig({ cwd: dir }))).toBe(

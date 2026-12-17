@@ -234,6 +234,46 @@ describe("check", () => {
       stderr: '[better-css-modules] src/global.css:1:1: cannot resolve "tailwindcss"\n',
     });
   });
+
+  const limited = {
+    ...card,
+    "better-css-modules.config.mjs":
+      'export default { globalCss: ["./src/global.css"], baseline: true };\n',
+    "src/card.module.css": ".used {\n  forced-color-adjust: none;\n}\n",
+  };
+
+  it("reports what is not Baseline newly available with baseline on", async () => {
+    expect(run(await project(limited), "check")).toEqual({
+      status: 1,
+      stdout: [
+        "src/card.module.css:2:3 error baseline: the property forced-color-adjust has limited availability, not in Safari, Safari on iOS (web-features: forced-colors)",
+        "[better-css-modules] 1 problem(s)",
+        "",
+      ].join("\n"),
+      stderr: "",
+    });
+  });
+
+  it("exits with 2 and says to install web-features when baseline is on without it", async () => {
+    // The workspace installs web-features, so a hook resolves it as a package
+    // that is not there.
+    const hook = `data:text/javascript,${encodeURIComponent(
+      'import { registerHooks } from "node:module";\n' +
+        "registerHooks({ resolve: (specifier, context, next) =>\n" +
+        '  next(specifier === "web-features" ? "web-features-not-installed" : specifier, context) });\n',
+    )}`;
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      ["--import", hook, BIN, "check"],
+      { cwd: await project(limited), encoding: "utf-8" },
+    );
+    expect({ status, stdout, stderr }).toEqual({
+      status: 2,
+      stdout: "",
+      stderr:
+        '[better-css-modules] "baseline" reads web-features, which is not installed; add web-features to the devDependencies of the project\n',
+    });
+  });
 });
 
 describe("tokens", () => {
