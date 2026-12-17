@@ -33,11 +33,11 @@
   },
   "dependencies": {
     "@better-css-modules/core": "workspace:*",
-    "unplugin": "3.0.0"
+    "unplugin": "3.7.0"
   },
   "devDependencies": {
     "@better-css-modules/unplugin": "workspace:*",
-    "rollup": "4.63.4"
+    "rollup": "4.70.2"
   },
   "peerDependencies": {
     "rollup": "^4.0.0"

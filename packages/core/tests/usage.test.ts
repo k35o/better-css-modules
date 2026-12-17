@@ -123,19 +123,19 @@ describe("analyzeUsage", () => {
     const named = (real: string, file: string) =>
       path.relative(process.cwd(), path.join(real, file));
 
-    it("stops the check with the reason when its extends does not resolve", async () => {
-      const { dir, real } = await project({
+    it("resolves imports through the rest of one whose extends does not resolve", async () => {
+      const summary = await analyze({
         ...sources,
-        "tsconfig.json": '{"extends":"@repo/typescript-config/next.json"}',
+        "src/b.tsx": "import styles from '@/a.module.css';\nexport const b = styles.a;",
+        "tsconfig.json":
+          '{"extends":"@repo/typescript-config/next.json","compilerOptions":{"paths":{"@/*":["./src/*"]}}}',
       });
-      await expect(usageIn(dir)).rejects.toThrow(ConfigError);
-      await expect(usageIn(dir)).rejects.toThrow(
-        `${named(real, "tsconfig.json")} cannot be read, so imports cannot be resolved: Tsconfig not found @repo/typescript-config/next.json`,
-      );
+      expect(summary).toMatchObject({ orphans: [], unused: [], unanalyzable: [], other: [] });
     });
 
     it("stops the check when it is not JSON, also for one below the root", async () => {
       const { dir, real } = await project({ ...sources, "src/tsconfig.json": "{ oops" });
+      await expect(usageIn(dir)).rejects.toThrow(ConfigError);
       await expect(usageIn(dir)).rejects.toThrow(
         `${named(real, "src/tsconfig.json")} cannot be read, so imports cannot be resolved: Failed to load tsconfig`,
       );
