@@ -1,5 +1,16 @@
 # @better-css-modules/esbuild
 
+## 0.7.0
+
+### Minor Changes
+
+- TypeScript 7.1 gets the type of every `.module.css` from core, which is now a content mapper: list `{ "package": "@better-css-modules/core" }` under `contentMappers` in `tsconfig.json` and type-check with `tsc --runExternalCode`. The `.d.ts` files are no longer generated: the `generate` command and its `--watch`, the `outDir` key, `generate()` in core and the generation in the bundler plugins and `withBetterCssModules` are removed, and `rootDirs` and the `__generated__` directory are no longer needed. An `outDir` left in a config stops every command as an unknown key. The plugins and `withBetterCssModules` now only put modules in the `layer` the config names. next build does not pass `--runExternalCode` to tsc, so turn its type-check off with `typescript.ignoreBuildErrors` and run tsc yourself.
+
+### Patch Changes
+
+- Updated dependencies:
+  - @better-css-modules/core@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes

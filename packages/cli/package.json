@@ -1,6 +1,6 @@
 {
   "name": "@better-css-modules/cli",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "The check and tokens commands of better-css-modules",
   "keywords": [
     "css-modules",

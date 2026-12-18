@@ -1,5 +1,13 @@
 # @better-css-modules/core
 
+## 0.7.0
+
+### Minor Changes
+
+- TypeScript 7.1 gets the type of every `.module.css` from core, which is now a content mapper: list `{ "package": "@better-css-modules/core" }` under `contentMappers` in `tsconfig.json` and type-check with `tsc --runExternalCode`. The `.d.ts` files are no longer generated: the `generate` command and its `--watch`, the `outDir` key, `generate()` in core and the generation in the bundler plugins and `withBetterCssModules` are removed, and `rootDirs` and the `__generated__` directory are no longer needed. An `outDir` left in a config stops every command as an unknown key. The plugins and `withBetterCssModules` now only put modules in the `layer` the config names. next build does not pass `--runExternalCode` to tsc, so turn its type-check off with `typescript.ignoreBuildErrors` and run tsc yourself.
+
+- `check` reads the usage of the classes through the TypeScript checker, from the program of the tsconfig the new `tsconfig` key names (`tsconfig.json` next to the config by default) and the projects it references. It follows re-exports through any number of modules, `export { styles }` and `export default styles` of an import, namespace imports of a barrel and dynamic imports bound to a name, and an index such as `styles[variant]` counts the classes the type of `variant` allows; each of these used to be `usage/unanalyzable`. Only the files of the program are read, so a source the tsconfig does not include is no longer seen. `typescript` 7.1 or later is a peer dependency of core, and `check` stops with exit code 2 when the tsconfig is missing, cannot be read or does not list the content mapper.
+
 ## 0.6.0
 
 ### Minor Changes
