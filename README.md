@@ -17,7 +17,7 @@ Types and design rules for CSS Modules. better-css-modules gives TypeScript the 
 pnpm add -D @better-css-modules/cli @better-css-modules/core typescript
 ```
 
-better-css-modules needs TypeScript 7.1 or later: core gives TypeScript the type of each stylesheet as a [content mapper](#types), and `check` reads how the sources use the classes through TypeScript's API.
+better-css-modules needs TypeScript 7.1 or a later 7.x: core gives TypeScript the type of each stylesheet as a [content mapper](#types), and `check` reads how the sources use the classes through TypeScript's API.
 
 Put the config in `better-css-modules.config.ts`, next to `package.json`:
 

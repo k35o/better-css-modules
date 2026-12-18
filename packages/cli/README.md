@@ -8,7 +8,7 @@ The `check` and `tokens` commands of better-css-modules: a check for unused clas
 pnpm add -D @better-css-modules/cli @better-css-modules/core typescript
 ```
 
-The config file imports `defineConfig` from `@better-css-modules/core`. `check` reads the usage of the classes through TypeScript 7.1 or later, with core as the content mapper of `.module.css` in `tsconfig.json`; see the [project README](https://github.com/k35o/better-css-modules#typescript).
+The config file imports `defineConfig` from `@better-css-modules/core`. `check` reads the usage of the classes through TypeScript 7.1 or a later 7.x, with core as the content mapper of `.module.css` in `tsconfig.json`; see the [project README](https://github.com/k35o/better-css-modules#typescript).
 
 ## Commands
 
