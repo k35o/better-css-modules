@@ -7,7 +7,7 @@
     "dev": "next dev",
     "build": "next build",
     "check": "better-css-modules check",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit --runExternalCode"
   },
   "dependencies": {
     "next": "16.5.1",
@@ -22,7 +22,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "postcss": "8.5.34",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vite-plus": "catalog:"
   }
 }

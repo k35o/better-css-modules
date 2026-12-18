@@ -8,8 +8,6 @@ export interface Config {
   include?: string[];
   /** Exclusion patterns */
   exclude?: string[];
-  /** Output directory, inside the project root */
-  outDir?: string;
   /** Leave out the progress lines; diagnostics and errors are always printed */
   silent?: boolean;
   /**
@@ -25,6 +23,11 @@ export interface Config {
   /** Cascade layer the bundler plugins wrap every CSS Modules file in; unset leaves files as written */
   layer?: string;
   /**
+   * The tsconfig whose program `check` reads for the usage of the classes,
+   * relative to the config; its project references are read too.
+   */
+  tsconfig?: string;
+  /**
    * Report every feature that is not Baseline newly available, by the data of
    * web-features, which the project installs alongside.
    */
@@ -39,16 +42,16 @@ export interface ResolvedConfig {
   file: string | null;
   include: string[];
   exclude: string[];
-  /** Relative to `root`, with `/` separators; `"."` puts each `.d.ts` next to its stylesheet. */
-  outDir: string;
   silent: boolean;
   namedExports: boolean;
   globalCss: string[];
   layer?: string;
+  /** Absolute path. */
+  tsconfig: string;
   baseline: boolean;
 }
 
-/** A mistake in the config or the files it names, which stops generating or checking. */
+/** A mistake in the config or the files it names, which stops a command or a build. */
 export class ConfigError extends Error {
   override name = "ConfigError";
 }
@@ -67,6 +70,13 @@ function configFile(cwd: string): string | null {
     if (fs.existsSync(configPath)) return configPath;
   }
   return null;
+}
+
+export function nearestConfigFile(dir: string): string | null {
+  for (let current = path.resolve(dir); ; current = path.dirname(current)) {
+    const file = configFile(current);
+    if (file !== null || path.dirname(current) === current) return file;
+  }
 }
 
 /**
@@ -125,11 +135,11 @@ export function resolveConfig(
   const keys = [
     "include",
     "exclude",
-    "outDir",
     "silent",
     "namedExports",
     "globalCss",
     "layer",
+    "tsconfig",
     "baseline",
   ] satisfies (keyof Config)[];
   for (const key of Object.keys(input)) {
@@ -151,8 +161,8 @@ export function resolveConfig(
       const glob = key === "include" && pattern.startsWith("!") ? pattern.slice(1) : pattern;
       if (glob === "") fail(`"${key}" must not contain an empty string`);
       // `globFiles` resolves these against the file system, while the matcher of
-      // the watcher and the plugins compares them with paths relative to the
-      // root, so the two would take in different files.
+      // the plugins compares them with paths relative to the root, so the two
+      // would take in different files.
       if (path.isAbsolute(glob) || glob.split("/").includes("..")) {
         fail(
           `"${key}" pattern "${pattern}" must be relative to the project root ${root}, without ".."`,
@@ -173,26 +183,19 @@ export function resolveConfig(
     return fail(`"${key}" must be a boolean`);
   };
 
-  const outDir = path.relative(root, path.resolve(root, string("outDir") ?? "__generated__"));
-  if (isOutside(outDir)) fail(`outDir "${input.outDir}" is outside the project root ${root}`);
   const layer = string("layer");
   return {
     root,
     file,
     include: patterns("include", ["src/**/*.module.css"]),
     exclude: patterns("exclude", []),
-    outDir: outDir.split(path.sep).join("/") || ".",
     silent: boolean("silent"),
     namedExports: boolean("namedExports"),
     globalCss: strings("globalCss", []),
     ...(layer === undefined ? {} : { layer }),
+    tsconfig: path.resolve(root, string("tsconfig") ?? "tsconfig.json"),
     baseline: boolean("baseline"),
   };
-}
-
-/** Whether a path relative to the root leads out of it. */
-export function isOutside(relative: string): boolean {
-  return relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative);
 }
 
 /** Paths in messages are relative to where the command runs, like those of diagnostics. */

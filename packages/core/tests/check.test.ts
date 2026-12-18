@@ -7,6 +7,7 @@ import { check as checkProject, checkCss, checkGlobalCss } from "../src/check.js
 import { type Config, ConfigError, resolveConfig } from "../src/config.js";
 import { analyzeCss } from "../src/css.js";
 import { type GlobalCss, globalCssFrom } from "../src/global.js";
+import { useContentMapper } from "./fixtures/typescript.js";
 
 const FILE = "/project/src/a.module.css";
 const GLOBAL = "/project/src/global.css";
@@ -1230,6 +1231,7 @@ describe("check", () => {
       await fs.mkdir(path.dirname(path.join(dir, name)), { recursive: true });
       await fs.writeFile(path.join(dir, name), content, "utf-8");
     }
+    await useContentMapper(dir);
     return dir;
   }
 

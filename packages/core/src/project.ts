@@ -8,15 +8,7 @@ import type { Diagnostic } from "./diagnostic.js";
 import { globFiles } from "./glob.js";
 
 /** What telling the included CSS Modules files apart reads of the config. */
-export type ModuleOptions = Pick<ResolvedConfig, "root" | "include" | "exclude" | "outDir">;
-
-/** Globs no `include` pattern should reach: dependencies and the tool's own output. */
-export function defaultIgnore(config: Pick<ResolvedConfig, "outDir">): string[] {
-  const { outDir } = config;
-  // Excluding an outDir that is the root would exclude everything; the .d.ts
-  // files then sit next to their stylesheets and match no include pattern.
-  return outDir === "." ? ["**/node_modules/**"] : ["**/node_modules/**", `${outDir}/**`];
-}
+export type ModuleOptions = Pick<ResolvedConfig, "root" | "include" | "exclude">;
 
 /**
  * The globs `include` and `exclude` stand for. A negated include pattern
@@ -28,7 +20,7 @@ function patternsOf(config: ModuleOptions): { include: string[]; exclude: string
   const exclude = [
     ...config.exclude,
     ...negated.map((pattern) => pattern.slice(1)),
-    ...defaultIgnore(config),
+    "**/node_modules/**",
   ].flatMap((pattern) => {
     const trimmed = pattern.replace(/\/+$/, "");
     return trimmed.endsWith("/**") ? [trimmed] : [trimmed, `${trimmed}/**`];

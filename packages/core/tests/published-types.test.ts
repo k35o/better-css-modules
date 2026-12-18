@@ -56,8 +56,6 @@ it("typechecks a consumer of the built main entry that has only core's dependenc
   type Diagnostic,
   formatDiagnostic,
   formatGitHubAnnotation,
-  generate,
-  type GenerateResult,
   loadConfig,
   type ResolvedConfig,
   type RuleId,
@@ -65,10 +63,9 @@ it("typechecks a consumer of the built main entry that has only core's dependenc
 
 export const config: Config = defineConfig({ include: ["src/**/*.module.css"] });
 const resolved: ResolvedConfig = await loadConfig({ config: "better-css-modules.config.ts" });
-const generated: GenerateResult = await generate(resolved);
 const checked: CheckResult = await check(resolved);
 export const rule: RuleId = "tokens/color";
-const diagnostics: Diagnostic[] = [...generated.diagnostics, ...checked.diagnostics];
+const diagnostics: Diagnostic[] = checked.diagnostics;
 export const lines = diagnostics.flatMap((d) => [formatDiagnostic(d, "."), formatGitHubAnnotation(d, ".")]);
 export const error = new ConfigError("broken");
 `,

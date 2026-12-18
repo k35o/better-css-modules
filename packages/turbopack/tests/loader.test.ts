@@ -22,7 +22,6 @@ const options = (): LoaderOptions => ({
   root: dir,
   include: ["src/**/*.module.css"],
   exclude: [],
-  outDir: "__generated__",
   globalCss: ["./src/global.css"],
   layer: "components",
 });

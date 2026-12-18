@@ -559,10 +559,10 @@ describe("checkGlobalCss: the global CSS", () => {
   });
 });
 
-// The generated keys and pure/selector decide what is local in two separate
+// The keys of the type and pure/selector decide what is local in two separate
 // walks; they must agree on every selector of a top-level rule: one without a
 // local key is pure/selector, unless a :global in it is reported as pure/global.
-describe("pure/selector agrees with the local classes and ids of the generated keys", () => {
+describe("pure/selector agrees with the local classes and ids of the keys of the type", () => {
   it.each([
     ...cssCases.map(({ name, css }) => ({ name, css })),
     { name: "local inside global", css: ":global(:local(.a)) {} .b, :global(.c) a {}" },

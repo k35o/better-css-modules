@@ -10,7 +10,7 @@ import { analyzeCss } from "../src/css.js";
 import { globalCssFrom } from "../src/global.js";
 import { cssCases } from "./fixtures/css-cases.js";
 
-// The generated type must list exactly the keys a bundler exports. lightningcss
+// The type of a module must list exactly the keys a bundler exports. lightningcss
 // is what Turbopack uses (with the options Turbopack passes), postcss-modules
 // what Vite uses by default; where the two disagree the fixture says which one
 // deviates from CSS Modules semantics.
@@ -55,7 +55,7 @@ afterAll(async () => {
   await fs.rm(fixtureDir, { recursive: true, force: true });
 });
 
-describe("generated keys match bundler exports", () => {
+describe("the keys of the type match bundler exports", () => {
   it.each(cssCases)("$name", async ({ css, expected, divergent }) => {
     expect(analyzeCss(css, "/x.module.css").exportNames).toEqual(expected);
     expect(lightningcssKeys(css)).toEqual(divergent?.lightningcss ?? expected);

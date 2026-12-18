@@ -8,28 +8,11 @@ import {
   formatGitHubAnnotation,
   loadConfig,
 } from "@better-css-modules/core";
-import { generateAndPrint, startWatcher } from "@better-css-modules/core/internal";
 import pkg from "../package.json" with { type: "json" };
 
 const cli = cac("better-css-modules");
 
 const CONFIG_OPTION = "Config file to use instead of better-css-modules.config.* in the cwd";
-
-cli
-  .command("generate", "Generate type definition files")
-  .option("-w, --watch", "Keep regenerating as files change")
-  .option("--config <path>", CONFIG_OPTION)
-  .action(async (options: { watch?: boolean; config?: string }) => {
-    const config = await loadConfig({ config: options.config });
-    const { diagnostics } = await generateAndPrint(config);
-
-    if (options.watch) {
-      if (!config.silent) console.log("[better-css-modules] watching for changes...");
-      startWatcher(config);
-      return;
-    }
-    if (diagnostics.length > 0) process.exitCode = 1;
-  });
 
 cli
   .command(

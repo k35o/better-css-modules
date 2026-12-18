@@ -21,15 +21,10 @@ export default defineConfig({
     entry: {
       index: "src/index.ts",
       internal: "src/internal.ts",
+      mapper: "src/mapper.ts",
     },
     dts: true,
     format: ["esm"],
-    deps: {
-      // oxc-walker ships ESM only; loaders that require() their way through the
-      // dependency graph (Next.js reading next.config.ts) cannot load it, so it
-      // travels inside this bundle instead.
-      alwaysBundle: ["oxc-walker"],
-    },
   },
   test: {},
 });

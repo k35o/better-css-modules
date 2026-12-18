@@ -62,33 +62,8 @@ async function selected(config: Config) {
 }
 
 describe("files the tool never takes in", () => {
-  it("leaves out the outDir at the root, but not a directory of the same name below it", async () => {
-    const { found, matched } = await selected({ include: ["**/*.module.css"], outDir: "./types/" });
-    expect(found).toEqual([
-      "src/a.module.css",
-      "src/generated/c.module.css",
-      "src/legacy/deep/older.module.css",
-      "src/legacy/old.module.css",
-      "src/types/b.module.css",
-      "src/ui/b/button.module.css",
-    ]);
-    expect(matched).toEqual(found);
-  });
-
-  it("leaves out nothing for an outDir that is the root itself", async () => {
-    const { found, matched } = await selected({
-      include: ["src/*.module.css", "types/**"],
-      outDir: ".",
-    });
-    expect(found).toEqual(["src/a.module.css", "types/e.module.css"]);
-    expect(matched).toEqual(found);
-  });
-
   it("leaves out node_modules at any depth", async () => {
-    const { found, matched } = await selected({
-      include: ["**/*.module.css"],
-      outDir: "generated",
-    });
+    const { found, matched } = await selected({ include: ["**/*.module.css"] });
     expect(found).toEqual([
       "src/a.module.css",
       "src/generated/c.module.css",
@@ -126,7 +101,7 @@ describe("include and exclude", () => {
     expect(matched).toEqual(found);
   });
 
-  // The CLI enumerates the files; the watcher and the bundler plugins match
+  // The CLI enumerates the files; the bundler plugins match
   // one path at a time. Both must take in the same files.
   it.each([
     { include: ["src/**/*.module.css"], exclude: ["src/legacy/"] },

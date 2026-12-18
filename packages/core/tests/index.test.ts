@@ -9,7 +9,6 @@ it("exports only the public API from the main entry", () => {
     "exportTokens",
     "formatDiagnostic",
     "formatGitHubAnnotation",
-    "generate",
     "loadConfig",
   ]);
 });

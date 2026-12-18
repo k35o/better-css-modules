@@ -2,7 +2,6 @@ import type { NextConfig } from "next";
 import type { PHASE_TYPE } from "next/constants.js";
 import { fileURLToPath } from "node:url";
 import { loadConfig } from "@better-css-modules/core";
-import { generateAndPrint, startWatcher } from "@better-css-modules/core/internal";
 import type { LoaderOptions } from "./loader.js";
 
 export interface Options {
@@ -17,25 +16,14 @@ type Rule = NonNullable<NonNullable<NextConfig["turbopack"]>["rules"]>[string];
 
 const RULE = "*.module.css";
 
-// next build evaluates the config again in each worker thread it starts, and
-// the workers inherit the environment, not the module state.
-const GENERATED = "BETTER_CSS_MODULES_GENERATED";
-
-// next dev evaluates the config twice in the same process.
-let watching = false;
-
 /**
- * Generate `.d.ts` files when Next.js loads its config in the development
- * server or production build phase (`next dev`, `next build`, `next typegen`),
- * keep them fresh in the development server phase, and add
- * the loader that wraps CSS Modules files in the layer the config names.
+ * Add the loader that wraps CSS Modules files in the layer the config names,
+ * when Next.js loads its config in the development server or production build
+ * phase (`next dev`, `next build`).
  *
  * Returns a config function, so it goes around every other wrapper: one that
- * takes only a config object would lose it. A config that fails to load or
- * generate rejects, which stops Next.js.
- *
- * Types are generated here rather than in the loader: Turbopack's persistent
- * cache skips loaders for unchanged files.
+ * takes only a config object would lose it. A config that fails to load
+ * rejects, which stops Next.js.
  */
 export function withBetterCssModules(
   nextConfig: NextConfig = {},
@@ -50,23 +38,12 @@ export function withBetterCssModules(
     if (/[\\/]telemetry[\\/]detached-flush/.test(process.argv[1] ?? "")) return nextConfig;
 
     const config = await loadConfig({ config: options.config });
-
-    if (process.env[GENERATED] === undefined) {
-      process.env[GENERATED] = "1";
-      await generateAndPrint(config);
-    }
-    if (phase === "phase-development-server" && !watching) {
-      watching = true;
-      // Not persistent, so that it never outlives the dev server.
-      startWatcher(config, { persistent: false });
-    }
-
     if (config.layer === undefined) return nextConfig;
-    const { root, include, exclude, outDir, globalCss, layer } = config;
+    const { root, include, exclude, globalCss, layer } = config;
     // Turbopack keys its cache on these options, so the loader gets only what it reads.
     const loader = {
       loader: fileURLToPath(new URL("./loader.mjs", import.meta.url)),
-      options: { root, include, exclude, outDir, globalCss, layer } satisfies LoaderOptions,
+      options: { root, include, exclude, globalCss, layer } satisfies LoaderOptions,
     };
     // Without `as`, the files stay CSS Modules under their own names.
     const rules = nextConfig.turbopack?.rules ?? {};
