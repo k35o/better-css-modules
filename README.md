@@ -147,7 +147,7 @@ Every command takes `--config <path>` to use another config file, relative to th
   "*.{css,ts,tsx,js,jsx}": () => "better-css-modules check",
   ```
 
-- **Run where the config lives.** The CLI, the plugins and `withBetterCssModules` read the `better-css-modules.config.*` in the working directory unless told another file. The directory of the config file is the project root: `include`, `exclude`, `tsconfig` and the paths in `globalCss` start there. The content mapper reads the config nearest above each tsconfig.
+- **Run where the config lives.** The CLI, the plugins and `withBetterCssModules` read the `better-css-modules.config.*` in the working directory unless told another file. The directory of the config file is the project root: `include`, `exclude`, `tsconfig` and the paths in `globalCss` start there.
 - **One config per app in a monorepo.** Give each app its own config and run `check` in each. A config holds one set of tokens and one layer, so a single config listing the global CSS of every app would let one app use another's tokens. The bundlers run in the app's directory and look for the config there.
 
 ## Configuration
@@ -161,7 +161,6 @@ export default defineConfig({
   include: ["src/**/*.module.css"],
   exclude: [],
   silent: false,
-  namedExports: false,
   globalCss: [],
   layer: undefined,
   tsconfig: "tsconfig.json",
@@ -169,16 +168,15 @@ export default defineConfig({
 });
 ```
 
-| Option         | Type       | Default                   | Description                                                                                                                                                                          |
-| -------------- | ---------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `include`      | `string[]` | `["src/**/*.module.css"]` | Globs of the CSS Modules files                                                                                                                                                       |
-| `exclude`      | `string[]` | `[]`                      | Globs of files and directories to leave out                                                                                                                                          |
-| `silent`       | `boolean`  | `false`                   | Leave out the line `check` prints when it finds no problem. Diagnostics, the count of problems and errors are always printed                                                         |
-| `namedExports` | `boolean`  | `false`                   | Declare the classes as named exports instead of a default export; see [Types](#types)                                                                                                |
-| `globalCss`    | `string[]` | `[]`                      | Global stylesheets that declare the design tokens and the layers, in cascade order: `./` or `../` paths relative to the config, or package specifiers; see [Global CSS](#global-css) |
-| `layer`        | `string`   | unset                     | Cascade layer the plugins put every module in; see [Cascade layers](#cascade-layers)                                                                                                 |
-| `tsconfig`     | `string`   | `"tsconfig.json"`         | The tsconfig whose program `check` reads for the usage of the classes, relative to the config; the projects it references are read too                                               |
-| `baseline`     | `boolean`  | `false`                   | Report every feature that is not Baseline newly available, by the data of web-features, which the project installs; see [Baseline](#baseline)                                        |
+| Option      | Type       | Default                   | Description                                                                                                                                                                          |
+| ----------- | ---------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `include`   | `string[]` | `["src/**/*.module.css"]` | Globs of the CSS Modules files                                                                                                                                                       |
+| `exclude`   | `string[]` | `[]`                      | Globs of files and directories to leave out                                                                                                                                          |
+| `silent`    | `boolean`  | `false`                   | Leave out the line `check` prints when it finds no problem. Diagnostics, the count of problems and errors are always printed                                                         |
+| `globalCss` | `string[]` | `[]`                      | Global stylesheets that declare the design tokens and the layers, in cascade order: `./` or `../` paths relative to the config, or package specifiers; see [Global CSS](#global-css) |
+| `layer`     | `string`   | unset                     | Cascade layer the plugins put every module in; see [Cascade layers](#cascade-layers)                                                                                                 |
+| `tsconfig`  | `string`   | `"tsconfig.json"`         | The tsconfig whose program `check` reads for the usage of the classes, relative to the config; the projects it references are read too                                               |
+| `baseline`  | `boolean`  | `false`                   | Report every feature that is not Baseline newly available, by the data of web-features, which the project installs; see [Baseline](#baseline)                                        |
 
 `include` and `exclude`:
 
@@ -291,21 +289,7 @@ declare const styles: {
 export default styles;
 ```
 
-With `namedExports: true`, the classes are named exports, as webpack's css-loader and Rspack's built-in CSS export them:
-
-```ts
-declare const _0: string;
-export { _0 as container };
-declare const _1: string;
-export { _1 as "primary-btn" };
-export declare const __esModule: true;
-```
-
-`__esModule` makes TypeScript reject `import styles from`, which is `undefined` at runtime under those bundlers; import the module as a namespace (`import * as styles`) or by name (`import { container }`). A class named `default` or `__esModule` is left out of the type: css-loader exports `default` as `_default` while Rspack makes it the default export, so rename it.
-
-Each key maps back to the selector where the stylesheet first declares it, so go-to-definition on `styles.container`, or on `container` imported by name, opens the stylesheet at `.container`. Every `.module.css` TypeScript reads gets its type, whatever `include` says.
-
-The content mapper reads `namedExports` from the `better-css-modules.config.*` nearest above the tsconfig, and TypeScript runs it again for every stylesheet when that file changes. A config it cannot load is reported on the `contentMappers` entry. A stylesheet that does not parse reads as a module without keys; `check` and the bundlers say why. The content mapper never reports a diagnostic of its own: after one, tsc would report no type error anywhere in the program.
+Each key maps back to the selector where the stylesheet first declares it, so go-to-definition on `styles.container` opens the stylesheet at `.container`. Every `.module.css` TypeScript reads gets its type, whatever `include` says: the content mapper reads no config. A stylesheet that does not parse reads as a module without keys; `check` and the bundlers say why. The content mapper never reports a diagnostic of its own: after one, tsc would report no type error anywhere in the program.
 
 ### What the type contains
 

@@ -23,11 +23,7 @@ interface Span {
   end: number;
 }
 
-export function virtualModule(
-  analysis: Analysis,
-  source: string,
-  { namedExports }: { namedExports: boolean },
-): VirtualModule {
+export function virtualModule(analysis: Analysis, source: string): VirtualModule {
   const first = firstOccurrences(analysis, source);
   let text = "";
   const mappings: SpanMapping[] = [];
@@ -47,29 +43,13 @@ export function virtualModule(
     text += literal;
   };
 
-  if (namedExports) {
-    // A class named `default` would become the default export, and `__esModule` is the marker below.
-    const names = analysis.exportNames.filter(
-      (name) => name !== "default" && name !== "__esModule",
-    );
-    names.forEach((name, i) => {
-      text += `declare const _${i}: string;\nexport { _${i} as `;
-      key(name);
-      text += " };\n";
-    });
-    // Without it, TypeScript takes a module that has no default export for
-    // CommonJS and accepts `import styles from`, which is undefined at runtime
-    // under webpack and Rspack.
-    text += "export declare const __esModule: true;\n";
-  } else {
-    text += "declare const styles: {\n";
-    for (const name of analysis.exportNames) {
-      text += "  readonly ";
-      key(name);
-      text += ": string;\n";
-    }
-    text += "};\nexport default styles;\n";
+  text += "declare const styles: {\n";
+  for (const name of analysis.exportNames) {
+    text += "  readonly ";
+    key(name);
+    text += ": string;\n";
   }
+  text += "};\nexport default styles;\n";
   return { text, mappings };
 }
 

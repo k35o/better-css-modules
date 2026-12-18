@@ -65,22 +65,6 @@ describe("the content mapper", () => {
     expect(typeErrors(dir)).toEqual(["src/a.ts(3,31): error TS2339"]);
   });
 
-  it("declares named exports when the nearest config above the tsconfig asks for them", async () => {
-    const dir = await project({
-      "better-css-modules.config.ts": "export default { namedExports: true };",
-      "web/tsconfig.json": tsconfig,
-      "web/src/a.module.css": ".container {} .primary-btn {}",
-      "web/src/a.ts": [
-        'import * as styles from "./a.module.css";',
-        'import { container, "primary-btn" as primaryBtn } from "./a.module.css";',
-        'import wrong from "./a.module.css";',
-        'export const used: string[] = [styles.container, styles["primary-btn"], container, primaryBtn, wrong];',
-        "",
-      ].join("\n"),
-    });
-    expect(typeErrors(dir, "web")).toEqual(["web/src/a.ts(3,8): error TS1192"]);
-  });
-
   it("leaves a stylesheet that does not parse without classes, hiding no other error", async () => {
     const dir = await project({
       "tsconfig.json": tsconfig,
@@ -92,20 +76,5 @@ describe("the content mapper", () => {
       "src/a.ts(2,25): error TS2339",
       "src/b.ts(1,14): error TS2322",
     ]);
-  });
-
-  it("reports a config it cannot load on the contentMappers entry", async () => {
-    const dir = await project({
-      "better-css-modules.config.ts": "export default { nope: true };",
-      "tsconfig.json": tsconfig,
-      "src/a.module.css": ".a {}",
-      "src/a.ts": 'import styles from "./a.module.css";\nexport const a = styles.a;\n',
-    });
-    const { stdout } = spawnSync(
-      process.execPath,
-      [TSC, "-p", ".", "--pretty", "false", "--runExternalCode"],
-      { cwd: dir, encoding: "utf-8" },
-    );
-    expect(stdout).toMatch(/^tsconfig\.json\(\d+,\d+\): error .+unknown key "nope"/m);
   });
 });

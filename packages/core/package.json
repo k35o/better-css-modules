@@ -64,7 +64,6 @@
   "typescript": {
     "contentMapper": {
       "compilerOptions": [],
-      "dynamicConfig": true,
       "exec": [
         "node",
         "dist/mapper.mjs"
