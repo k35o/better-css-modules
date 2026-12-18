@@ -41,6 +41,11 @@
     - brisk-pens-glow
     - calm-bases-skip
     - quiet-owls-watch
+"@better-css-modules/cli@0.7.0":
+  dir: packages/cli
+  intents:
+    - brave-types-map
+    - calm-usage-read
 "@better-css-modules/core@0.1.3":
   dir: packages/core
   intents:
@@ -90,6 +95,11 @@
     - brisk-pens-glow
     - calm-bases-skip
     - quiet-owls-watch
+"@better-css-modules/core@0.7.0":
+  dir: packages/core
+  intents:
+    - brave-types-map
+    - calm-usage-read
 "@better-css-modules/esbuild@0.2.0":
   dir: packages/esbuild
   intents:
@@ -107,6 +117,10 @@
   dir: packages/esbuild
   intents:
     - brisk-pens-glow
+"@better-css-modules/esbuild@0.7.0":
+  dir: packages/esbuild
+  intents:
+    - brave-types-map
 "@better-css-modules/rollup@0.2.0":
   dir: packages/rollup
   intents:
@@ -124,6 +138,10 @@
   dir: packages/rollup
   intents:
     - brisk-pens-glow
+"@better-css-modules/rollup@0.7.0":
+  dir: packages/rollup
+  intents:
+    - brave-types-map
 "@better-css-modules/rspack@0.2.0":
   dir: packages/rspack
   intents:
@@ -142,6 +160,10 @@
   dir: packages/rspack
   intents:
     - brisk-pens-glow
+"@better-css-modules/rspack@0.7.0":
+  dir: packages/rspack
+  intents:
+    - brave-types-map
 "@better-css-modules/turbopack@0.2.0":
   dir: packages/turbopack
   intents:
@@ -155,6 +177,10 @@
   dir: packages/turbopack
   intents:
     - wide-pandas-look
+"@better-css-modules/turbopack@0.7.0":
+  dir: packages/turbopack
+  intents:
+    - brave-types-map
 "@better-css-modules/vite@0.2.0":
   dir: packages/vite
   intents:
@@ -172,6 +198,10 @@
   dir: packages/vite
   intents:
     - brisk-pens-glow
+"@better-css-modules/vite@0.7.0":
+  dir: packages/vite
+  intents:
+    - brave-types-map
 "@better-css-modules/webpack@0.2.0":
   dir: packages/webpack
   intents:
@@ -190,3 +220,7 @@
   dir: packages/webpack
   intents:
     - brisk-pens-glow
+"@better-css-modules/webpack@0.7.0":
+  dir: packages/webpack
+  intents:
+    - brave-types-map

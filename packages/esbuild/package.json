@@ -1,6 +1,6 @@
 {
   "name": "@better-css-modules/esbuild",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "esbuild plugin for better-css-modules",
   "keywords": [
     "css-modules",
