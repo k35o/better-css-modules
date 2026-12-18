@@ -9,7 +9,7 @@ Types and design rules for CSS Modules. better-css-modules gives TypeScript the 
 - The tokens and their modes written out as a DTCG resolver document
 - Cascade layers: name one, and the bundler plugins put every module in it
 - Baseline: turn it on, and every feature not yet Baseline newly available is reported, by the data of web-features
-- Vite, webpack, Rspack, Rollup, esbuild and Next.js (Turbopack)
+- Vite and Next.js (Turbopack)
 
 ## Quick Start
 
@@ -88,13 +88,12 @@ Keep it outermost. Put inside another wrapper, the function it returns is spread
 
 It reads the config when Next.js loads its own in the development server or production build phase, as `next dev` and `next build` do. A config it cannot load stops Next.js.
 
-### Vite, webpack, Rspack, Rollup and esbuild
+### Vite
 
-To put every module in a [layer](#cascade-layers), add the plugin for your bundler:
+To put every module in a [layer](#cascade-layers), add the Vite plugin:
 
 ```bash
 pnpm add -D @better-css-modules/vite
-# or @better-css-modules/webpack, /rspack, /rollup, /esbuild
 ```
 
 ```ts
@@ -107,19 +106,7 @@ export default defineConfig({
 });
 ```
 
-The plugins put every module in the layer the config names, and leave the modules alone without one. Their one option is the config file to use, relative to the working directory: `betterCssModules({ config: "apps/web/better-css-modules.config.ts" })`. Without it they read the `better-css-modules.config.*` in the working directory. The directory of the config file is the project root, and `include` stays inside it, so put the config in a directory that holds the stylesheets. Everything else goes in the config file, which the CLI reads too.
-
-webpack's css-loader 7, with its default options, and Rspack's built-in CSS export each class by name and have no default export. With either, set `namedExports: true` in the config and import the module as a namespace or by name:
-
-```ts
-import * as styles from "./button.module.css";
-```
-
-The packages are ESM only and need Node.js 24 or later. A CommonJS config can `require()` them; a plugin is then the `default` of what `require()` returns:
-
-```js
-const betterCssModules = require("@better-css-modules/webpack").default;
-```
+The plugin puts every module in the layer the config names, and leaves the modules alone without one. Its one option is the config file to use, relative to the working directory: `betterCssModules({ config: "apps/web/better-css-modules.config.ts" })`. Without it the plugin reads the `better-css-modules.config.*` in the working directory. The directory of the config file is the project root, and `include` stays inside it, so put the config in a directory that holds the stylesheets. Everything else goes in the config file, which the CLI reads too.
 
 ### Run the checks
 
@@ -381,7 +368,7 @@ src/list.module.css:7:1 error pure/at-rule: @font-face is global and takes effec
 
 | Rule             | Reported at   | What it reports                                                                                                                                                                                                                                                           |
 | ---------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pure/selector`  | the selector  | A selector without a local class: `a`, `:root`, `[data-state]`. This is the pure mode of lightningcss and css-loader, which refuse to build such a selector. Turbopack's own check is looser and builds some of them (`:root`, `html`)                                    |
+| `pure/selector`  | the selector  | A selector without a local class: `a`, `:root`, `[data-state]`. This is the pure mode of lightningcss, which refuses to build such a selector. Turbopack's own check is looser and builds some of them (`:root`, `html`)                                                  |
 | `pure/subject`   | the subject   | A selector whose subject, the element it styles, is not a local class: `.list a`, `.list > *`, `.list :not(.item)`. Give the element a class of its own, and space children with `gap` on the parent                                                                      |
 | `pure/global`    | the `:global` | `:global` in any form, and `@keyframes :global(name)`, except inside an `@scope (&)` (see [`@scope`](#markup-without-classes-scope)). Modes switch by overriding tokens, not by reaching outside the module                                                               |
 | `pure/id`        | the id        | An id selector: its specificity defeats overrides from outside the component                                                                                                                                                                                              |
@@ -444,7 +431,7 @@ What the `@scope` matches lies inside its root, so these reach no further than t
 - in the argument of another pseudo-class, such as `p:is(:global(.dark) *)`, which may match the ancestors of the root
 - in the root selector of the prelude, and in an `@scope` whose root bundlers do not count: a top-level one, or one without a root selector
 
-lightningcss builds `@scope (&)`: Turbopack, tsdown, and Vite with `css.transformer: "lightningcss"`. postcss-modules-local-by-default 4.2, which postcss-modules (Vite's default) and css-loader use, fails on `&` in the prelude. In Vite, install `lightningcss` and switch to it; PostCSS then no longer runs:
+lightningcss builds `@scope (&)`: Turbopack, tsdown, and Vite with `css.transformer: "lightningcss"`. postcss-modules-local-by-default 4.2, which postcss-modules (Vite's default) uses, fails on `&` in the prelude. In Vite, install `lightningcss` and switch to it; PostCSS then no longer runs:
 
 ```ts
 import { defineConfig } from "vite";
@@ -454,7 +441,7 @@ export default defineConfig({
 });
 ```
 
-With css-loader, root the `@scope` at a local class of the markup inside the rule (`@scope (.body)`). postcss-modules-local-by-default splits the prelude at every `to`, inside class names too, so a class such as `.button` or `.toc` comes out broken there. `packages/core/tests/bundler-parity.test.ts` pins what the bundlers emit for each form.
+To stay on postcss-modules, root the `@scope` at a local class of the markup inside the rule (`@scope (.body)`). postcss-modules-local-by-default splits the prelude at every `to`, inside class names too, so a class such as `.button` or `.toc` comes out broken there. `packages/core/tests/bundler-parity.test.ts` pins what the bundlers emit for each form.
 
 ## Token enforcement
 
@@ -901,12 +888,10 @@ reaches the CSS Modules transform as
 
 ### Bundlers
 
-The wrapping has to happen before the CSS Modules transform. Builds in the tests keep it so for Vite, tsdown (`vp pack`), Rollup, esbuild, webpack with css-loader, and Rspack 1 and 2 with css-loader (`packages/unplugin/tests/layer.test.ts`), and for Next.js 16 with Turbopack (`examples/nextjs/tests/build.test.ts`). Rspack's built-in CSS wraps in the same order, but only a build by hand has shown it.
+The wrapping has to happen before the CSS Modules transform. Builds in the tests keep it so for Vite and tsdown (`vp pack`) (`packages/unplugin/tests/layer.test.ts`), and for Next.js 16 with Turbopack (`examples/nextjs/tests/build.test.ts`).
 
-- With webpack, Rspack and esbuild, the source map of a module points into the wrapped text, a few lines below where a rule was written. Vite, Rollup and Turbopack map it back to the module as written.
-- webpack's experimental built-in CSS (`experiments.css`) leaves the first class after an `@layer` statement unscoped, with or without this tool. Use css-loader.
 - `withBetterCssModules` adds its loader to `turbopack.rules["*.module.css"]` only when the config names a layer. The loader runs before any loaders already under that key, and the files stay CSS Modules under their own names; a list of several rules under that key is refused. Next.js does not document loaders for stylesheets, so the example's build test is what holds this.
-- Vite's dev server and `next dev` read the config when they start; restart them after changing it. webpack, Rspack, Rollup and esbuild read it again at each rebuild in watch mode. A change to the global CSS is picked up as it happens.
+- Vite's dev server and `next dev` read the config when they start; restart them after changing it. A change to the global CSS is picked up as it happens.
 - Storybook with `@storybook/nextjs-vite` builds with Vite, so the Turbopack loader does not run there. Add the Vite plugin to Storybook's Vite config:
 
   ```ts
@@ -961,12 +946,8 @@ src/code.module.css:32:3 error baseline: the property forced-color-adjust has li
 | [@better-css-modules/core](./packages/core)           | `defineConfig` for the config file, and the API the CLI and the plugins are built on |
 | [@better-css-modules/turbopack](./packages/turbopack) | Next.js (Turbopack) integration                                                      |
 | [@better-css-modules/vite](./packages/vite)           | Vite plugin                                                                          |
-| [@better-css-modules/webpack](./packages/webpack)     | webpack plugin                                                                       |
-| [@better-css-modules/rspack](./packages/rspack)       | Rspack plugin                                                                        |
-| [@better-css-modules/rollup](./packages/rollup)       | Rollup plugin                                                                        |
-| [@better-css-modules/esbuild](./packages/esbuild)     | esbuild plugin                                                                       |
 
-All packages are ESM only and need Node.js 24 or later. The plugins take their bundler as a peer dependency: `vite` 8, `webpack` 5, `@rspack/core` 1 or 2, `rollup` 4, `esbuild` 0.28 and `next` 16.
+All packages are ESM only and need Node.js 24 or later. The plugins take their bundler as a peer dependency: `vite` 8 and `next` 16.
 
 ## Examples
 

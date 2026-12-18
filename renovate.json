@@ -16,17 +16,6 @@
       "enabled": false
     },
     {
-      "description": "An esbuild 0.x minor falls outside the ^0.28.0 peer range. In the non-major group the tests would build with a version the plugin does not accept, so it gets its own PR, where the peer range is moved by hand",
-      "matchPackageNames": ["esbuild"],
-      "matchUpdateTypes": ["minor"],
-      "groupName": "esbuild"
-    },
-    {
-      "description": "The alias keeps the layer test building with Rspack 1, the lower major the peer range takes",
-      "matchDepNames": ["@rspack/core-v1"],
-      "allowedVersions": "<2"
-    },
-    {
       "description": "The packages run on Node.js 24 or later, so they compile against the Node.js 24 types. Raise it together with engines.node",
       "matchPackageNames": ["@types/node"],
       "allowedVersions": "<25"
