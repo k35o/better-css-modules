@@ -85,6 +85,12 @@ if (problems.length > 0) fail();
 // does not declare fails too.
 const tarball = (project, name) => `file:${path.relative(project, packed[name].filename)}`;
 const root = JSON.parse(fs.readFileSync(path.join(repo, "package.json"), "utf-8"));
+const releaseAgeExclude =
+  fs
+    .readFileSync(path.join(repo, "pnpm-workspace.yaml"), "utf-8")
+    .match(/^minimumReleaseAgeExclude:\n(?: {2}- .*\n)*/m)?.[0]
+    .trimEnd()
+    .split("\n") ?? [];
 const core = JSON.parse(fs.readFileSync(path.join(repo, "packages/core/package.json"), "utf-8"));
 
 /** Install `@better-css-modules/core` and `name` with the peers they declare into a new project. */
@@ -116,6 +122,7 @@ function install(name) {
       "allowBuilds:",
       "  esbuild: false",
       "  sharp: false",
+      ...releaseAgeExclude,
       "",
     ].join("\n"),
   );
