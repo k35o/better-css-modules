@@ -8,7 +8,8 @@ import { ConfigError, type ResolvedConfig } from "./config.js";
 import type { ClassOccurrence, CssModuleAnalysis, SourcePosition } from "./css.js";
 import type { Diagnostic } from "./diagnostic.js";
 
-const MAPPER = { package: "@better-css-modules/core", extensions: [".module.css"] };
+const MAPPER = { package: "@better-css-modules/core" };
+const MAPPED = ".module.css";
 
 interface Pattern {
   head: string;
@@ -76,7 +77,7 @@ export async function analyzeUsage(
       const reader = new UsageReader(ts, project, usage, rel);
       for (const fileName of project.program.getSourceFileNames()) {
         if (read.has(fileName) || fileName.includes("/node_modules/")) continue;
-        if (MAPPER.extensions.some((extension) => fileName.endsWith(extension))) continue;
+        if (fileName.endsWith(MAPPED)) continue;
         read.add(fileName);
         const file = project.program.getSourceFile(fileName);
         if (file && !file.isDeclarationFile) reader.read(file);
@@ -262,7 +263,7 @@ class UsageReader {
     );
     for (const entry of entries) {
       for (const handle of entry.references) {
-        if (MAPPER.extensions.some((extension) => handle.path.endsWith(extension))) continue;
+        if (handle.path.endsWith(MAPPED)) continue;
         const node = handle.resolve(this.project) as Ast.Node;
         const source = node.getSourceFile() as Ast.SourceFile;
         const parent = node.parent as Ast.Node;

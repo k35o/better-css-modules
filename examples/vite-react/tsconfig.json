@@ -10,10 +10,5 @@
     "noEmit": true
   },
   "include": ["better-css-modules.config.ts", "vite.config.ts", "src", "tests"],
-  "contentMappers": [
-    {
-      "package": "@better-css-modules/core",
-      "extensions": [".module.css"]
-    }
-  ]
+  "contentMappers": [{ "package": "@better-css-modules/core" }]
 }

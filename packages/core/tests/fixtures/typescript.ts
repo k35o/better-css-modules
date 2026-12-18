@@ -3,7 +3,7 @@ import path from "node:path";
 
 const CORE = path.resolve(import.meta.dirname, "../..");
 
-export const CONTENT_MAPPER = { package: "@better-css-modules/core", extensions: [".module.css"] };
+export const CONTENT_MAPPER = { package: "@better-css-modules/core" };
 
 export async function useContentMapper(dir: string): Promise<void> {
   const file = path.join(dir, "tsconfig.json");

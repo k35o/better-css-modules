@@ -28,7 +28,7 @@ beforeAll(async () => {
     "tsconfig.json": JSON.stringify({
       compilerOptions: { module: "preserve", noEmit: true },
       include: ["src"],
-      contentMappers: [{ package: "@better-css-modules/core", extensions: [".module.css"] }],
+      contentMappers: [{ package: "@better-css-modules/core" }],
     }),
   };
   for (const [name, content] of Object.entries(files)) {

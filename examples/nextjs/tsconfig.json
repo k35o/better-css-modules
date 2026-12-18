@@ -33,10 +33,5 @@
     ".next/dev/types/**/*.ts"
   ],
   "exclude": ["node_modules"],
-  "contentMappers": [
-    {
-      "package": "@better-css-modules/core",
-      "extensions": [".module.css"]
-    }
-  ]
+  "contentMappers": [{ "package": "@better-css-modules/core" }]
 }

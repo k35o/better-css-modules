@@ -20,7 +20,7 @@ const tsconfig = JSON.stringify({
     module: "esnext",
     moduleResolution: "bundler",
   },
-  contentMappers: [{ package: "@better-css-modules/core", extensions: [".module.css"] }],
+  contentMappers: [{ package: "@better-css-modules/core" }],
   include: ["src"],
 });
 

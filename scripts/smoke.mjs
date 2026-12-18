@@ -154,7 +154,7 @@ function writeProject(project) {
     JSON.stringify({
       compilerOptions: { strict: true, module: "preserve", target: "es2023", noEmit: true },
       include: ["src"],
-      contentMappers: [{ package: "@better-css-modules/core", extensions: [".module.css"] }],
+      contentMappers: [{ package: "@better-css-modules/core" }],
     }),
   );
 }

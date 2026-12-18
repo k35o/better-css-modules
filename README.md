@@ -38,7 +38,7 @@ In `tsconfig.json`, list core as the content mapper of `.module.css`:
 ```json
 {
   "compilerOptions": {},
-  "contentMappers": [{ "package": "@better-css-modules/core", "extensions": [".module.css"] }]
+  "contentMappers": [{ "package": "@better-css-modules/core" }]
 }
 ```
 

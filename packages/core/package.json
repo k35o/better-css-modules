@@ -68,6 +68,9 @@
       "exec": [
         "node",
         "dist/mapper.mjs"
+      ],
+      "extensions": [
+        ".module.css"
       ]
     }
   },

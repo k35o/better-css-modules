@@ -159,7 +159,7 @@ describe("analyzeUsage", () => {
         { contentMapper: false },
       );
       await expect(usageIn(dir)).rejects.toThrow(
-        `${named(real, "tsconfig.json")} does not give TypeScript the CSS Modules: add {"package":"@better-css-modules/core","extensions":[".module.css"]} to its contentMappers`,
+        `${named(real, "tsconfig.json")} does not give TypeScript the CSS Modules: add {"package":"@better-css-modules/core"} to its contentMappers`,
       );
     });
 
