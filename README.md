@@ -714,7 +714,7 @@ Declare the layers in one statement before the import, `properties` first: Tailw
 
 ## Token export
 
-`tokens` prints the tokens of the [global CSS](#global-css) as a [DTCG](https://www.designtokens.org/tr/2025.10/) resolver document (Resolver Module 2025.10), for a design-token tool or a script that turns them into code. From code, `exportTokens(await loadConfig())` returns the same document.
+`tokens` prints the tokens of the [global CSS](#global-css) as a [DTCG](https://www.designtokens.org/tr/2025.10/) resolver document (Resolver Module 2025.10), for a design-token tool or a script that turns them into code.
 
 ```bash
 better-css-modules tokens > tokens.resolver.json
@@ -924,14 +924,16 @@ src/code.module.css:32:3 error baseline: the property forced-color-adjust has li
 
 ## Packages
 
-| Package                                               | Description                                                                          |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| [@better-css-modules/cli](./packages/cli)             | The `check` and `tokens` commands                                                    |
-| [@better-css-modules/core](./packages/core)           | `defineConfig` for the config file, and the API the CLI and the plugins are built on |
-| [@better-css-modules/turbopack](./packages/turbopack) | Next.js (Turbopack) integration                                                      |
-| [@better-css-modules/vite](./packages/vite)           | Vite plugin                                                                          |
+| Package                                               | Description                                                                       |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [@better-css-modules/cli](./packages/cli)             | The `check` and `tokens` commands                                                 |
+| [@better-css-modules/core](./packages/core)           | `defineConfig` for the config file, and the content mapper that types CSS Modules |
+| [@better-css-modules/turbopack](./packages/turbopack) | Next.js (Turbopack) integration                                                   |
+| [@better-css-modules/vite](./packages/vite)           | Vite plugin                                                                       |
 
 All packages are ESM only and need Node.js 24 or later. The plugins take their bundler as a peer dependency: `vite` 8 and `next` 16.
+
+The main entry of core exports `defineConfig` and the `Config` type only. `@better-css-modules/core/internal` is what the CLI and the plugins share: it is for those packages only, outside semver, and may change in any release. The CLI and the plugins depend on core at the exact version they are released with, so each gets the internal entry it was built against.
 
 ## Examples
 

@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 import type { PHASE_TYPE } from "next/constants.js";
 import { fileURLToPath } from "node:url";
-import { loadConfig } from "@better-css-modules/core";
+import { loadConfig } from "@better-css-modules/core/internal";
 import type { LoaderOptions } from "./loader.js";
 
 export interface Options {
