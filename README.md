@@ -164,7 +164,7 @@ export default defineConfig({
   globalCss: [],
   layer: undefined,
   tsconfig: "tsconfig.json",
-  baseline: false,
+  rules: {},
 });
 ```
 
@@ -176,7 +176,7 @@ export default defineConfig({
 | `globalCss` | `string[]` | `[]`                      | Global stylesheets that declare the design tokens and the layers, in cascade order: `./` or `../` paths relative to the config, or package specifiers; see [Global CSS](#global-css) |
 | `layer`     | `string`   | unset                     | Cascade layer the plugins put every module in; see [Cascade layers](#cascade-layers)                                                                                                 |
 | `tsconfig`  | `string`   | `"tsconfig.json"`         | The tsconfig whose program `check` reads for the usage of the classes, relative to the config; the projects it references are read too                                               |
-| `baseline`  | `boolean`  | `false`                   | Report every feature that is not Baseline newly available, by the data of web-features, which the project installs; see [Baseline](#baseline)                                        |
+| `rules`     | `object`   | `{}`                      | Turn rules off, or `baseline` on, by rule ID; see [Turning rules off](#turning-rules-off)                                                                                            |
 
 `include` and `exclude`:
 
@@ -186,7 +186,7 @@ export default defineConfig({
 - `node_modules` is always left out.
 - Parentheses, brackets and braces are glob syntax. A Next.js route group is escaped, `"app/\\(marketing\\)/**/*.module.css"`, or reached through `app/**/*.module.css`.
 
-A config that cannot be loaded, has no default export, holds an unknown key, or gives a key a value of the wrong type stops every command with exit code 2. A key set to `undefined` counts as unset.
+A config that cannot be loaded, has no default export, holds an unknown key, gives a key a value of the wrong type, or names in `rules` a rule it cannot set stops every command with exit code 2. A key set to `undefined` counts as unset.
 
 ## Rules
 
@@ -219,6 +219,25 @@ Every problem is an error. The rules of a check are named after it (`usage/`, `p
 
 `invalid-composes` reports `composes` outside a top-level rule whose selector is a single local class: in a rule of any other selector, which both bundlers reject, and in a nested rule or a rule inside `@media`, `@layer`, `@scope` or another at-rule, which lightningcss rejects (postcss-modules builds `composes` inside an at-rule). With a `layer`, `layer/composes` reports every `composes` instead.
 
+### Turning rules off
+
+Every rule is on but `baseline`. `rules` in the config turns a rule off with `"off"`, or on with `"error"`:
+
+```ts
+import { defineConfig } from "@better-css-modules/core";
+
+export default defineConfig({
+  rules: {
+    "usage/unanalyzable": "off",
+    "tokens/font-family": "off",
+    baseline: "error",
+  },
+});
+```
+
+- A rule that is off reports nothing, as if every file disabled it file-wide. With `usage/unanalyzable` off, a module whose usage cannot be traced counts every class as used.
+- A rule is named by its ID, as in a disable comment; each `tokens/<category>` is a rule of its own. A prefix such as `tokens/*`, an unknown rule, a value other than `"off"` and `"error"`, and the rules no comment can disable (`layer/composes`, `syntax`, `invalid-composes` and `invalid-disable`) are mistakes in the config.
+
 ### Disable comments
 
 ```css
@@ -246,7 +265,7 @@ Every problem is an error. The rules of a check are named after it (`usage/`, `p
 - `baseline` takes only the next-line form.
 - The comments work the same in the project's own global CSS.
 
-A comment that cannot be followed silences nothing and is reported as `invalid-disable`. So is a comment that silences nothing: one left behind after a fix, one with a blank line before its target, one naming a rule that does not report there. They are checked once everything else is. In `src/bad.module.css`:
+A comment that cannot be followed silences nothing and is reported as `invalid-disable`. So is a comment that silences nothing: one left behind after a fix, one with a blank line before its target, one naming a rule that does not report there or that `rules` turns off. They are checked once everything else is. In `src/bad.module.css`:
 
 ```css
 .bad {
@@ -897,13 +916,13 @@ The wrapping has to happen before the CSS Modules transform. Builds in the tests
 
 ## Baseline
 
-Turn on `baseline`, and `check` reports every feature of the stylesheets that is not yet [Baseline](https://web.dev/baseline) newly available: one that a core browser (Chrome, Edge, Firefox or Safari, on the desktop or the phone) does not ship.
+Turn the `baseline` rule on, and `check` reports every feature of the stylesheets that is not yet [Baseline](https://web.dev/baseline) newly available: one that a core browser (Chrome, Edge, Firefox or Safari, on the desktop or the phone) does not ship.
 
 ```ts
 import { defineConfig } from "@better-css-modules/core";
 
 export default defineConfig({
-  baseline: true,
+  rules: { baseline: "error" },
 });
 ```
 

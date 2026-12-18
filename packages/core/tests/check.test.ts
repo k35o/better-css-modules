@@ -1385,6 +1385,65 @@ describe("check", () => {
     });
   });
 
+  describe("rules the config turns off", () => {
+    it("reports nothing of them in the modules, their usage and the global CSS", async () => {
+      const dir = await project(card);
+      const rules = {
+        "tokens/color": "off",
+        "usage/unused-class": "off",
+        "tokens/declaration": "off",
+      } as const;
+      expect(await run(dir, { rules })).toEqual(["src/card.module.css:6:3 invalid-composes"]);
+    });
+
+    it("reports a disable comment that names one as silencing nothing", async () => {
+      const dir = await project({
+        ...card,
+        "src/global.css": "",
+        "src/card.module.css": [
+          "/* better-css-modules-disable usage/unused-class -- the CMS adds these classes */",
+          ".used {",
+          "  /* better-css-modules-disable-next-line tokens/color -- the brand mark is always white */",
+          "  color: #fff;",
+          "}",
+          ".cms {}",
+        ].join("\n"),
+      });
+      const rules = { "tokens/color": "off", "usage/unused-class": "off" } as const;
+      expect(
+        (await checkIn(dir, { rules })).diagnostics.map(
+          ({ line, column, rule, message }) => `${line}:${column} ${rule}: ${message}`,
+        ),
+      ).toEqual([
+        "1:1 invalid-disable: usage/unused-class is disabled, but nothing reports it for this file",
+        "3:3 invalid-disable: tokens/color is disabled, but nothing on the next line reports it",
+      ]);
+    });
+
+    it("counts every class used in a module whose usage cannot be traced with usage/unanalyzable off", async () => {
+      const dir = await project({
+        "src/global.css": "",
+        "src/card.module.css": ".loud {}\n.quiet {}\n",
+        "src/card.ts":
+          'import styles from "./card.module.css";\nexport const card = (tone: string) => styles[tone];\n',
+      });
+      expect(await run(dir)).toEqual(["src/card.ts:2:39 usage/unanalyzable"]);
+      expect(await run(dir, { rules: { "usage/unanalyzable": "off" } })).toEqual([]);
+    });
+
+    it("leaves baseline off until the config sets it to error", async () => {
+      const dir = await project({
+        ...card,
+        "src/global.css": "",
+        "src/card.module.css": ".used {\n  forced-color-adjust: none;\n}\n",
+      });
+      expect(await run(dir)).toEqual([]);
+      expect(await run(dir, { rules: { baseline: "error" } })).toEqual([
+        "src/card.module.css:2:3 baseline",
+      ]);
+    });
+  });
+
   it("still counts a module an @value imports from as imported when pure/value is disabled", async () => {
     const dir = await project({
       ...card,

@@ -33,16 +33,28 @@ const RULES = {
 /** The identifier of a rule, which diagnostics carry and disable comments name. */
 export type RuleId = keyof typeof RULES | `tokens/${TokenCategory}`;
 
+type NeverDisabled = {
+  [rule in keyof typeof RULES]: (typeof RULES)[rule] extends { never: string } ? rule : never;
+}[keyof typeof RULES];
+
+export type ConfigurableRuleId = Exclude<RuleId, NeverDisabled>;
+
+export const OFF_BY_DEFAULT: readonly ConfigurableRuleId[] = ["baseline"];
+
+function disablingOf(rule: string): Disabling | null {
+  if (rule.startsWith("tokens/") && Object.hasOwn(tokenCategories, rule.slice("tokens/".length))) {
+    return "either";
+  }
+  return Object.hasOwn(RULES, rule) ? RULES[rule as keyof typeof RULES] : null;
+}
+
 /**
  * What is wrong with naming a rule in a disable comment of the next-line or
  * the file-wide form, or null when nothing is.
  */
 export function problemDisabling(rule: string, fileWide: boolean): string | null {
-  if (rule.startsWith("tokens/") && Object.hasOwn(tokenCategories, rule.slice("tokens/".length))) {
-    return null;
-  }
-  if (!Object.hasOwn(RULES, rule)) return `unknown rule "${rule}"`;
-  const disabling: Disabling = RULES[rule as keyof typeof RULES];
+  const disabling = disablingOf(rule);
+  if (disabling === null) return `unknown rule "${rule}"`;
   if (typeof disabling === "object") return `${rule} cannot be disabled: ${disabling.never}`;
   if (disabling === "file-wide" && !fileWide) {
     return `${rule} can only be disabled file-wide: write better-css-modules-disable at the top of the file`;
@@ -51,4 +63,16 @@ export function problemDisabling(rule: string, fileWide: boolean): string | null
     return `${rule} can only be disabled on the next line: write better-css-modules-disable-next-line above each one, with its own reason`;
   }
   return null;
+}
+
+export function isConfigurable(rule: string): rule is ConfigurableRuleId {
+  const disabling = disablingOf(rule);
+  return disabling !== null && typeof disabling !== "object";
+}
+
+export function whyNotConfigurable(rule: string): string {
+  const disabling = disablingOf(rule);
+  return typeof disabling === "object" && disabling !== null
+    ? `${rule} is always on: ${disabling.never}`
+    : `unknown rule "${rule}"`;
 }
