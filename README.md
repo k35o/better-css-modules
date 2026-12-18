@@ -888,7 +888,7 @@ reaches the CSS Modules transform as
 
 ### Bundlers
 
-The wrapping has to happen before the CSS Modules transform. Builds in the tests keep it so for Vite and tsdown (`vp pack`) (`packages/unplugin/tests/layer.test.ts`), and for Next.js 16 with Turbopack (`examples/nextjs/tests/build.test.ts`).
+The wrapping has to happen before the CSS Modules transform. Builds in the tests keep it so for Vite and tsdown (`vp pack`) (`packages/vite/tests/layer.test.ts`), and for Next.js 16 with Turbopack (`examples/nextjs/tests/build.test.ts`).
 
 - `withBetterCssModules` adds its loader to `turbopack.rules["*.module.css"]` only when the config names a layer. The loader runs before any loaders already under that key, and the files stay CSS Modules under their own names; a list of several rules under that key is refused. Next.js does not document loaders for stylesheets, so the example's build test is what holds this.
 - Vite's dev server and `next dev` read the config when they start; restart them after changing it. A change to the global CSS is picked up as it happens.

@@ -11,8 +11,6 @@ versioning:
       - "@better-css-modules/cli"
       - "@better-css-modules/vite"
       - "@better-css-modules/turbopack"
-  ignore:
-    - "@better-css-modules/unplugin"
   changelog:
     storage: repository
 

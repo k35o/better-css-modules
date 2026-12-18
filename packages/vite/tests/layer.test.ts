@@ -5,7 +5,7 @@ import path from "node:path";
 import postcss from "postcss";
 import { build as vite, type Rolldown } from "vite";
 import { build as tsdown } from "vite/pack";
-import { type Options, unplugin } from "../src/index.js";
+import betterCssModules, { type Options } from "../src/index.js";
 
 // Each bundler builds an entry that imports one CSS Modules file, with its CSS
 // Modules transform naming classes `<local>_scoped`.
@@ -15,7 +15,7 @@ let previousCwd: string;
 
 beforeAll(async () => {
   // The working directory comes back resolved (/private/var on macOS); so must the paths.
-  dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "bcm-unplugin-")));
+  dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "bcm-vite-")));
   const config = { globalCss: ["./src/global.css"], silent: true };
   const configs = {
     "better-css-modules.config.mjs": { ...config, layer: "components" },
@@ -70,7 +70,7 @@ const viteCss: Build = async (entry, pluginOptions) => {
     root: dir,
     configFile: false,
     logLevel: "silent",
-    plugins: [unplugin.vite(pluginOptions)],
+    plugins: [betterCssModules(pluginOptions)],
     css: { modules: { generateScopedName: "[local]_scoped" } },
     build: {
       write: false,
@@ -95,7 +95,7 @@ const builds: [name: string, build: Build, scoped: string][] = [
         outDir: `dist/tsdown-${entry}`,
         logLevel: "silent",
         dts: false,
-        plugins: [unplugin.vite()],
+        plugins: [betterCssModules()],
         css: { modules: { generateScopedName: "[local]_scoped" } },
       });
       return fs.readFile(path.join(dir, `dist/tsdown-${entry}/style.css`), "utf-8");

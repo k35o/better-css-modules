@@ -1,6 +1,6 @@
 # Contributing
 
-The repository is a pnpm workspace: the packages under `packages/` and the two apps under `examples/`, which use the packages from the workspace. `@better-css-modules/unplugin` is private: the Vite plugin bundles it when it builds.
+The repository is a pnpm workspace: the packages under `packages/` and the two apps under `examples/`, which use the packages from the workspace.
 
 ## Development
 

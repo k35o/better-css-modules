@@ -62,7 +62,7 @@ for (const name of PACKAGES) {
   const shipped = new Set(files.map((file) => file.path));
   for (const field of ["dependencies", "peerDependencies"]) {
     for (const [dependency, range] of Object.entries(manifest[field] ?? {})) {
-      if (/^(workspace|catalog):/.test(range) || dependency === "@better-css-modules/unplugin") {
+      if (/^(workspace|catalog):/.test(range)) {
         problems.push(`${manifest.name}: ${field} has ${dependency}@${range}`);
       }
     }
