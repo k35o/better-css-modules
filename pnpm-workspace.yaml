@@ -31,3 +31,5 @@ overrides:
 minimumReleaseAgeExclude:
   - vite-plus
   - "@voidzero-dev/vite-plus-*"
+  - typescript
+  - "@typescript/typescript-*"
