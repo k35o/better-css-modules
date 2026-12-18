@@ -262,9 +262,9 @@ class UsageReader {
     );
     for (const entry of entries) {
       for (const handle of entry.references) {
+        if (MAPPER.extensions.some((extension) => handle.path.endsWith(extension))) continue;
         const node = handle.resolve(this.project) as Ast.Node;
         const source = node.getSourceFile() as Ast.SourceFile;
-        if (MAPPER.extensions.some((extension) => source.fileName.endsWith(extension))) continue;
         const parent = node.parent as Ast.Node;
         // An alias names what is exported; its uses are among the references.
         if (
