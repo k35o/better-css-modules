@@ -1,21 +1,11 @@
 import { describe, it, expect, beforeAll, afterAll } from "vite-plus/test";
 import fs from "node:fs/promises";
-import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { rspack } from "@rspack/core";
-import { rspack as rspackV1 } from "@rspack/core-v1";
-import * as esbuild from "esbuild";
-import MiniCssExtractPlugin from "mini-css-extract-plugin";
 import postcss from "postcss";
-import postcssModules from "postcss-modules";
-import { rollup, type Plugin as RollupPlugin } from "rollup";
 import { build as vite, type Rolldown } from "vite";
 import { build as tsdown } from "vite/pack";
-import webpack, { type Configuration } from "webpack";
-import { type Options, unplugin } from "../src/index.js";
-
-const require = createRequire(import.meta.url);
+import betterCssModules, { type Options } from "../src/index.js";
 
 // Each bundler builds an entry that imports one CSS Modules file, with its CSS
 // Modules transform naming classes `<local>_scoped`.
@@ -25,7 +15,7 @@ let previousCwd: string;
 
 beforeAll(async () => {
   // The working directory comes back resolved (/private/var on macOS); so must the paths.
-  dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "bcm-unplugin-")));
+  dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "bcm-vite-")));
   const config = { globalCss: ["./src/global.css"], silent: true };
   const configs = {
     "better-css-modules.config.mjs": { ...config, layer: "components" },
@@ -80,7 +70,7 @@ const viteCss: Build = async (entry, pluginOptions) => {
     root: dir,
     configFile: false,
     logLevel: "silent",
-    plugins: [unplugin.vite(pluginOptions)],
+    plugins: [betterCssModules(pluginOptions)],
     css: { modules: { generateScopedName: "[local]_scoped" } },
     build: {
       write: false,
@@ -92,77 +82,6 @@ const viteCss: Build = async (entry, pluginOptions) => {
   const sheet = output.find((file) => file.fileName.endsWith(".css"));
   return sheet?.type === "asset" ? String(sheet.source) : "";
 };
-
-/** A CSS plugin that runs postcss-modules on `.module.css`, listed before ours. */
-function rollupCssModules(): RollupPlugin {
-  const sheets: string[] = [];
-  return {
-    name: "css-modules",
-    async transform(code, id) {
-      if (!id.endsWith(".css")) return null;
-      if (!id.endsWith(".module.css")) {
-        sheets.push(code);
-        return { code: "export default {};", map: null };
-      }
-      let exported: Record<string, string> = {};
-      const result = await postcss([
-        postcssModules({
-          generateScopedName: "[local]_scoped",
-          getJSON: (_file, json) => {
-            exported = json;
-          },
-        }),
-      ]).process(code, { from: id });
-      sheets.push(result.css);
-      return { code: `export default ${JSON.stringify(exported)};`, map: null };
-    },
-    generateBundle() {
-      this.emitFile({ type: "asset", fileName: "style.css", source: sheets.join("\n") });
-    },
-  };
-}
-
-/** Configuration shared by webpack and Rspack: css-loader, extracted to `main.css`. */
-function webpackLike(entry: string, outDir: string, extractLoader: string) {
-  return {
-    mode: "development" as const,
-    devtool: false as const,
-    context: dir,
-    entry: `./src/${entry}.js`,
-    output: { path: path.join(dir, outDir) },
-    module: {
-      rules: [
-        {
-          test: /\.css$/,
-          type: "javascript/auto",
-          use: [
-            extractLoader,
-            {
-              loader: require.resolve("css-loader"),
-              options: {
-                modules: { auto: true, localIdentName: "[local]_scoped", namedExport: false },
-              },
-            },
-          ],
-        },
-      ],
-    },
-  };
-}
-
-type Stats = { hasErrors(): boolean; toString(preset: "errors-only"): string };
-
-async function run(compiler: {
-  run(callback: (error: Error | null, stats?: Stats) => void): void;
-}): Promise<void> {
-  await new Promise<void>((resolve, reject) => {
-    compiler.run((error, stats) => {
-      if (error) reject(error);
-      else if (stats?.hasErrors()) reject(new Error(stats.toString("errors-only")));
-      else resolve();
-    });
-  });
-}
 
 const builds: [name: string, build: Build, scoped: string][] = [
   ["Vite", viteCss, "root_scoped"],
@@ -176,79 +95,12 @@ const builds: [name: string, build: Build, scoped: string][] = [
         outDir: `dist/tsdown-${entry}`,
         logLevel: "silent",
         dts: false,
-        plugins: [unplugin.vite()],
+        plugins: [betterCssModules()],
         css: { modules: { generateScopedName: "[local]_scoped" } },
       });
       return fs.readFile(path.join(dir, `dist/tsdown-${entry}/style.css`), "utf-8");
     },
     "root_scoped",
-  ],
-  [
-    "Rollup",
-    async (entry) => {
-      const bundle = await rollup({
-        input: path.join(dir, `src/${entry}.js`),
-        plugins: [rollupCssModules(), unplugin.rollup()],
-      });
-      const { output } = await bundle.generate({ format: "es" });
-      const sheet = output.find((file) => file.fileName === "style.css");
-      return sheet?.type === "asset" ? String(sheet.source) : "";
-    },
-    "root_scoped",
-  ],
-  [
-    "webpack",
-    async (entry) => {
-      const config: Configuration = {
-        ...webpackLike(entry, `dist/webpack-${entry}`, MiniCssExtractPlugin.loader),
-        plugins: [new MiniCssExtractPlugin(), unplugin.webpack()],
-      };
-      await run(webpack(config));
-      return fs.readFile(path.join(dir, `dist/webpack-${entry}/main.css`), "utf-8");
-    },
-    "root_scoped",
-  ],
-  [
-    "Rspack",
-    async (entry) => {
-      const compiler = rspack({
-        ...webpackLike(entry, `dist/rspack-${entry}`, rspack.CssExtractRspackPlugin.loader),
-        plugins: [new rspack.CssExtractRspackPlugin(), unplugin.rspack()],
-      });
-      await run(compiler);
-      return fs.readFile(path.join(dir, `dist/rspack-${entry}/main.css`), "utf-8");
-    },
-    "root_scoped",
-  ],
-  [
-    // The lowest major the peer range takes.
-    "Rspack 1",
-    async (entry) => {
-      const compiler = rspackV1({
-        ...webpackLike(entry, `dist/rspack-v1-${entry}`, rspackV1.CssExtractRspackPlugin.loader),
-        plugins: [new rspackV1.CssExtractRspackPlugin(), unplugin.rspack()],
-      });
-      await run(compiler);
-      return fs.readFile(path.join(dir, `dist/rspack-v1-${entry}/main.css`), "utf-8");
-    },
-    "root_scoped",
-  ],
-  [
-    "esbuild",
-    async (entry) => {
-      const result = await esbuild.build({
-        absWorkingDir: dir,
-        entryPoints: [`src/${entry}.js`],
-        bundle: true,
-        write: false,
-        outdir: "dist/esbuild",
-        logLevel: "silent",
-        plugins: [unplugin.esbuild()],
-      });
-      return result.outputFiles.find((file) => file.path.endsWith(".css"))?.text ?? "";
-    },
-    // esbuild's own local-css naming.
-    "button_root",
   ],
 ];
 

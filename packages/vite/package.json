@@ -32,11 +32,11 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@better-css-modules/core": "workspace:*",
-    "unplugin": "3.7.0"
+    "@better-css-modules/core": "workspace:*"
   },
   "devDependencies": {
-    "@better-css-modules/unplugin": "workspace:*",
+    "@types/node": "24.19.5",
+    "postcss": "8.5.34",
     "vite": "catalog:"
   },
   "peerDependencies": {
