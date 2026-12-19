@@ -201,7 +201,7 @@ export async function check(config: ResolvedConfig): Promise<CheckResult> {
   }
   const globalCss = await loadGlobalCss(config);
   const layer = config.layer === undefined ? undefined : resolveLayer(config.layer, globalCss);
-  const baseline = config.baseline ? await loadBaseline() : null;
+  const baseline = config.off.includes("baseline") ? null : await loadBaseline();
   // Resolved imports come back as real paths, so the usage analysis needs the
   // modules at theirs; a file reached through a symlink as well is one module.
   const real = [...new Set(files.map((file) => fs.realpathSync(file)))];
@@ -216,9 +216,10 @@ export async function check(config: ResolvedConfig): Promise<CheckResult> {
         layer,
         usage.filter(({ module }) => module === analysis.file),
         baseline,
+        config.off,
       ),
     ),
-    ...checkGlobalCss(globalCss, baseline),
+    ...checkGlobalCss(globalCss, baseline, config.off),
   ];
   const declared = new Set([...globalCss.tokens.values()].map(({ category }) => category));
   return {
@@ -254,12 +255,14 @@ export function checkCss(
   layer?: Layer,
   usage: UsageProblem[] = [],
   baseline: Baseline | null = null,
+  off: readonly RuleId[] = [],
 ): Diagnostic[] {
   const disabled = readDisableComments(analysis.root, analysis.file);
+  const keep = keepingOn(disabled.keep, off);
   const context = contextOf(analysis.file, globalCss, null, baseline, layer);
   const diagnostics = sortDiagnostics([
-    ...checkRoot(analysis.root, context, disabled.keep),
-    ...usage.flatMap(({ node, diagnostic }) => disabled.keep(node, [diagnostic])),
+    ...checkRoot(analysis.root, context, keep),
+    ...usage.flatMap(({ node, diagnostic }) => keep(node, [diagnostic])),
     // Only now can a comment be told to silence nothing.
     ...disabled.problems(),
   ]);
@@ -290,6 +293,7 @@ export function checkCss(
 export function checkGlobalCss(
   globalCss: GlobalCss,
   baseline: Baseline | null = null,
+  off: readonly RuleId[] = [],
 ): Diagnostic[] {
   return sortDiagnostics(
     globalCss.files
@@ -297,9 +301,20 @@ export function checkGlobalCss(
       .flatMap((file) => {
         const disabled = readDisableComments(file.root, file.file);
         const context = contextOf(file.file, globalCss, file, baseline);
-        return [...checkRoot(file.root, context, disabled.keep), ...disabled.problems()];
+        return [
+          ...checkRoot(file.root, context, keepingOn(disabled.keep, off)),
+          ...disabled.problems(),
+        ];
       }),
   );
+}
+
+function keepingOn(keep: Keep, off: readonly RuleId[]): Keep {
+  return (node, found) =>
+    keep(
+      node,
+      found.filter(({ rule }) => !off.includes(rule)),
+    );
 }
 
 function contextOf(

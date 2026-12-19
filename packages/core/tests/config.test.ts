@@ -43,9 +43,8 @@ const DEFAULTS = {
   include: ["src/**/*.module.css"],
   exclude: [],
   silent: false,
-  namedExports: false,
   globalCss: [],
-  baseline: false,
+  off: ["baseline"],
 };
 
 describe("defineConfig", () => {
@@ -68,16 +67,15 @@ describe("loadConfig", () => {
 
   it("fills in what the config file leaves out, rooted at the file's directory", async () => {
     const dir = await withConfig(
-      'export default { namedExports: true, layer: "components", baseline: true };\n',
+      'export default { layer: "components", rules: { baseline: "error" } };\n',
     );
     expect(await loadConfig({ cwd: dir })).toEqual({
       root: dir,
       file: path.join(dir, CONFIG),
       ...DEFAULTS,
       tsconfig: path.join(dir, "tsconfig.json"),
-      namedExports: true,
       layer: "components",
-      baseline: true,
+      off: [],
     });
   });
 
@@ -197,7 +195,7 @@ describe("loadConfig", () => {
       },
     );
 
-    it.each(["watch", "globalCSS", "root"])("for the unknown key %s", async (key) => {
+    it.each(["watch", "globalCSS", "root", "baseline"])("for the unknown key %s", async (key) => {
       const dir = await withConfig(`export default { ${key}: true };\n`);
       expect(await failure(loadConfig({ cwd: dir }))).toBe(`${shown(dir)}: unknown key "${key}"`);
     });
@@ -209,8 +207,9 @@ describe("loadConfig", () => {
       ["layer", "1", "a string"],
       ["tsconfig", "true", "a string"],
       ["silent", '"yes"', "a boolean"],
-      ["namedExports", "1", "a boolean"],
-      ["baseline", '"newly"', "a boolean"],
+      ["rules", '"off"', "an object"],
+      ["rules", "null", "an object"],
+      ["rules", '["pure/id"]', "an object"],
     ])("when %s is %s", async (key, value, expected) => {
       const dir = await withConfig(`export default { ${key}: ${value} };\n`);
       expect(await failure(loadConfig({ cwd: dir }))).toBe(
@@ -254,5 +253,54 @@ describe("resolveConfig", () => {
     ["../tsconfig.json", "/tsconfig.json"],
   ])("resolves the tsconfig %s against the root", (tsconfig, expected) => {
     expect(resolveConfig({ tsconfig }, "/project").tsconfig).toBe(expected);
+  });
+
+  describe("rules", () => {
+    it("turns off the rules set to off, with baseline, which is off by default", () => {
+      const rules = { "pure/id": "off", "tokens/color": "off", "usage/unanalyzable": "error" };
+      expect(resolveConfig({ rules }, "/project").off).toEqual([
+        "baseline",
+        "pure/id",
+        "tokens/color",
+      ]);
+    });
+
+    it("turns baseline on when it is set to error", () => {
+      const rules = { baseline: "error", "pure/id": "off" };
+      expect(resolveConfig({ rules }, "/project").off).toEqual(["pure/id"]);
+    });
+
+    it("takes a rule set to undefined as left out", () => {
+      const rules = { baseline: undefined, "pure/id": undefined };
+      expect(resolveConfig({ rules }, "/project").off).toEqual(["baseline"]);
+    });
+
+    it.each([
+      ["syntax", "the bundlers cannot read the stylesheet either"],
+      ["invalid-composes", "the bundlers reject composes there"],
+      ["invalid-disable", "fix or remove the disable comment instead"],
+      ["layer/composes", "the plugins stop the build at composes in a layer"],
+    ])("rejects %s, which no disable comment can name either", (rule, reason) => {
+      for (const state of ["off", "error"]) {
+        const resolve = () => resolveConfig({ rules: { [rule]: state } }, "/project");
+        expect(resolve).toThrow(ConfigError);
+        expect(resolve).toThrow(`"rules": ${rule} is always on: ${reason}`);
+      }
+    });
+
+    it.each(["pure/selecter", "tokens/colour", "tokens/*", "tokens", "pure/*", "usage"])(
+      "rejects the unknown rule %s",
+      (rule) => {
+        const resolve = () => resolveConfig({ rules: { [rule]: "off" } }, "/project");
+        expect(resolve).toThrow(ConfigError);
+        expect(resolve).toThrow(`"rules": unknown rule "${rule}"`);
+      },
+    );
+
+    it.each(["warn", "on", "Off", true, 0, null])("rejects the state %j", (state) => {
+      const resolve = () => resolveConfig({ rules: { "pure/id": state } }, "/project");
+      expect(resolve).toThrow(ConfigError);
+      expect(resolve).toThrow('"rules" must set pure/id to "off" or "error"');
+    });
   });
 });

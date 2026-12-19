@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 
 const repo = path.resolve(import.meta.dirname, "..");
-const PACKAGES = ["core", "cli", "vite", "webpack", "rollup", "rspack", "esbuild", "turbopack"];
+const PACKAGES = ["core", "cli", "vite", "turbopack"];
 // Files a published package needs that no field of its package.json names.
 const REQUIRED = { turbopack: ["dist/loader.mjs"] };
 
@@ -62,7 +62,7 @@ for (const name of PACKAGES) {
   const shipped = new Set(files.map((file) => file.path));
   for (const field of ["dependencies", "peerDependencies"]) {
     for (const [dependency, range] of Object.entries(manifest[field] ?? {})) {
-      if (/^(workspace|catalog):/.test(range) || dependency === "@better-css-modules/unplugin") {
+      if (/^(workspace|catalog):/.test(range)) {
         problems.push(`${manifest.name}: ${field} has ${dependency}@${range}`);
       }
     }
@@ -120,7 +120,6 @@ function install(name) {
       ...Object.keys(packed).map((p) => `  "${p}": "${tarball(project, p)}"`),
       "hoist: false",
       "allowBuilds:",
-      "  esbuild: false",
       "  sharp: false",
       ...releaseAgeExclude,
       "",
@@ -240,10 +239,6 @@ export { diagnostics };
 // 4. Import each plugin, call it, and check its type against its bundler's own.
 const PLUGIN_TYPES = {
   vite: 'import type { PluginOption as Expected } from "vite";',
-  webpack: 'import type { WebpackPluginInstance as Expected } from "webpack";',
-  rollup: 'import type { Plugin } from "rollup";\ntype Expected = Plugin | Plugin[];',
-  rspack: 'import type { RspackPluginInstance as Expected } from "@rspack/core";',
-  esbuild: 'import type { Plugin as Expected } from "esbuild";',
 };
 for (const [name, expected] of Object.entries(PLUGIN_TYPES)) {
   const project = install(name);

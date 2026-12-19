@@ -238,7 +238,7 @@ describe("check", () => {
   const limited = {
     ...card,
     "better-css-modules.config.mjs":
-      'export default { globalCss: ["./src/global.css"], baseline: true };\n',
+      'export default { globalCss: ["./src/global.css"], rules: { baseline: "error" } };\n',
     "src/card.module.css": ".used {\n  forced-color-adjust: none;\n}\n",
   };
 
@@ -271,7 +271,7 @@ describe("check", () => {
       status: 2,
       stdout: "",
       stderr:
-        '[better-css-modules] "baseline" reads web-features, which is not installed; add web-features to the devDependencies of the project\n',
+        "[better-css-modules] the baseline rule reads web-features, which is not installed; add web-features to the devDependencies of the project\n",
     });
   });
 });
@@ -434,6 +434,19 @@ describe("a command that cannot run", () => {
       status: 2,
       stdout: "",
       stderr: `[better-css-modules] better-css-modules.config.mjs: unknown key "${key}"\n`,
+    });
+  });
+
+  it("refuses a rule that rules cannot set and exits with 2", async () => {
+    const dir = await project({
+      ...card,
+      "better-css-modules.config.mjs": 'export default { rules: { syntax: "off" } };\n',
+    });
+    expect(run(dir, "check")).toEqual({
+      status: 2,
+      stdout: "",
+      stderr:
+        '[better-css-modules] better-css-modules.config.mjs: "rules": syntax is always on: the bundlers cannot read the stylesheet either\n',
     });
   });
 

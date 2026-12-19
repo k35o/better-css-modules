@@ -1,58 +1,22 @@
-import { createHash } from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
 import { CssSyntaxError } from "postcss";
-import { ConfigError, loadConfig, nearestConfigFile } from "./config.js";
 import { analyzeCss } from "./css.js";
 import { virtualModule } from "./virtual.js";
-
-interface OpenProjectParams {
-  configFileName: string;
-  projectHandle: string;
-}
 
 interface TransformParams {
   fileName: string;
   content: string;
-  projectHandle: string;
 }
 
-const CONFIG_ERROR = 1;
 const EMPTY = { exportNames: [], classes: [], identifiers: [] };
-
-const projects = new Map<string, { namedExports: boolean }>();
 
 const handlers: Record<string, (params: never) => unknown> = {
   initialize: () => ({ positionEncoding: "utf-16", diagnosticSource: "better-css-modules" }),
 
-  openProject: async ({ configFileName, projectHandle }: OpenProjectParams) => {
-    const file = nearestConfigFile(configFileName ? path.dirname(configFileName) : process.cwd());
-    if (file === null) {
-      projects.set(projectHandle, { namedExports: false });
-      return { configIdentity: "defaults", watchedFiles: [] };
-    }
-    const identity = createHash("sha256").update(file).update(fs.readFileSync(file)).digest("hex");
-    try {
-      const { namedExports } = await loadConfig({ config: file });
-      projects.set(projectHandle, { namedExports });
-      return { configIdentity: identity, watchedFiles: [file] };
-    } catch (error) {
-      if (!(error instanceof ConfigError)) throw error;
-      projects.set(projectHandle, { namedExports: false });
-      return {
-        configIdentity: identity,
-        watchedFiles: [file],
-        optionDiagnostics: [{ path: [], messageText: error.message, code: CONFIG_ERROR }],
-      };
-    }
-  },
+  openProject: () => ({}),
 
-  closeProject: ({ projectHandle }: { projectHandle: string }) => {
-    projects.delete(projectHandle);
-    return null;
-  },
+  closeProject: () => null,
 
-  transform: ({ fileName, content, projectHandle }: TransformParams) => {
+  transform: ({ fileName, content }: TransformParams) => {
     let analysis;
     try {
       analysis = analyzeCss(content, fileName);
@@ -62,7 +26,7 @@ const handlers: Record<string, (params: never) => unknown> = {
       // the program; check and the bundlers report the syntax error instead.
       analysis = EMPTY;
     }
-    const { text, mappings } = virtualModule(analysis, content, projects.get(projectHandle)!);
+    const { text, mappings } = virtualModule(analysis, content);
     return { text, extension: ".ts", mappings };
   },
 };

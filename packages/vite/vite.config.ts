@@ -5,12 +5,17 @@ export default defineConfig({
     tasks: {
       build: {
         command: "vp pack",
-        // The bundle takes in the private unplugin package from its dist, so
-        // a build that runs before unplugin's would import it instead.
-        dependsOn: [{ task: "build", from: "devDependencies" }],
         cache: {
           input: [{ auto: true }, "!dist/**", "!node_modules/**"],
         },
+      },
+      test: {
+        command: "vp test",
+        // @better-css-modules/core resolves through its dist, which CI does
+        // not build before running the tests.
+        dependsOn: [{ task: "build", from: "dependencies" }],
+        // Uncached like the package.json test scripts of the other packages.
+        cache: false,
       },
     },
   },
@@ -20,10 +25,9 @@ export default defineConfig({
     },
     dts: true,
     format: ["esm"],
-    deps: {
-      // The shared plugin factory is a private workspace package, so it cannot be
-      // a runtime dependency of a published one; it ships inside this bundle.
-      alwaysBundle: ["@better-css-modules/unplugin"],
-    },
+  },
+  test: {
+    // The tests run real builds with Vite and tsdown.
+    testTimeout: 30_000,
   },
 });

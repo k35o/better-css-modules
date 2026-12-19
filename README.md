@@ -9,7 +9,7 @@ Types and design rules for CSS Modules. better-css-modules gives TypeScript the 
 - The tokens and their modes written out as a DTCG resolver document
 - Cascade layers: name one, and the bundler plugins put every module in it
 - Baseline: turn it on, and every feature not yet Baseline newly available is reported, by the data of web-features
-- Vite, webpack, Rspack, Rollup, esbuild and Next.js (Turbopack)
+- Vite and Next.js (Turbopack)
 
 ## Quick Start
 
@@ -88,13 +88,12 @@ Keep it outermost. Put inside another wrapper, the function it returns is spread
 
 It reads the config when Next.js loads its own in the development server or production build phase, as `next dev` and `next build` do. A config it cannot load stops Next.js.
 
-### Vite, webpack, Rspack, Rollup and esbuild
+### Vite
 
-To put every module in a [layer](#cascade-layers), add the plugin for your bundler:
+To put every module in a [layer](#cascade-layers), add the Vite plugin:
 
 ```bash
 pnpm add -D @better-css-modules/vite
-# or @better-css-modules/webpack, /rspack, /rollup, /esbuild
 ```
 
 ```ts
@@ -107,19 +106,7 @@ export default defineConfig({
 });
 ```
 
-The plugins put every module in the layer the config names, and leave the modules alone without one. Their one option is the config file to use, relative to the working directory: `betterCssModules({ config: "apps/web/better-css-modules.config.ts" })`. Without it they read the `better-css-modules.config.*` in the working directory. The directory of the config file is the project root, and `include` stays inside it, so put the config in a directory that holds the stylesheets. Everything else goes in the config file, which the CLI reads too.
-
-webpack's css-loader 7, with its default options, and Rspack's built-in CSS export each class by name and have no default export. With either, set `namedExports: true` in the config and import the module as a namespace or by name:
-
-```ts
-import * as styles from "./button.module.css";
-```
-
-The packages are ESM only and need Node.js 24 or later. A CommonJS config can `require()` them; a plugin is then the `default` of what `require()` returns:
-
-```js
-const betterCssModules = require("@better-css-modules/webpack").default;
-```
+The plugin puts every module in the layer the config names, and leaves the modules alone without one. Its one option is the config file to use, relative to the working directory: `betterCssModules({ config: "apps/web/better-css-modules.config.ts" })`. Without it the plugin reads the `better-css-modules.config.*` in the working directory. The directory of the config file is the project root, and `include` stays inside it, so put the config in a directory that holds the stylesheets. Everything else goes in the config file, which the CLI reads too.
 
 ### Run the checks
 
@@ -160,7 +147,7 @@ Every command takes `--config <path>` to use another config file, relative to th
   "*.{css,ts,tsx,js,jsx}": () => "better-css-modules check",
   ```
 
-- **Run where the config lives.** The CLI, the plugins and `withBetterCssModules` read the `better-css-modules.config.*` in the working directory unless told another file. The directory of the config file is the project root: `include`, `exclude`, `tsconfig` and the paths in `globalCss` start there. The content mapper reads the config nearest above each tsconfig.
+- **Run where the config lives.** The CLI, the plugins and `withBetterCssModules` read the `better-css-modules.config.*` in the working directory unless told another file. The directory of the config file is the project root: `include`, `exclude`, `tsconfig` and the paths in `globalCss` start there.
 - **One config per app in a monorepo.** Give each app its own config and run `check` in each. A config holds one set of tokens and one layer, so a single config listing the global CSS of every app would let one app use another's tokens. The bundlers run in the app's directory and look for the config there.
 
 ## Configuration
@@ -174,24 +161,22 @@ export default defineConfig({
   include: ["src/**/*.module.css"],
   exclude: [],
   silent: false,
-  namedExports: false,
   globalCss: [],
   layer: undefined,
   tsconfig: "tsconfig.json",
-  baseline: false,
+  rules: {},
 });
 ```
 
-| Option         | Type       | Default                   | Description                                                                                                                                                                          |
-| -------------- | ---------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `include`      | `string[]` | `["src/**/*.module.css"]` | Globs of the CSS Modules files                                                                                                                                                       |
-| `exclude`      | `string[]` | `[]`                      | Globs of files and directories to leave out                                                                                                                                          |
-| `silent`       | `boolean`  | `false`                   | Leave out the line `check` prints when it finds no problem. Diagnostics, the count of problems and errors are always printed                                                         |
-| `namedExports` | `boolean`  | `false`                   | Declare the classes as named exports instead of a default export; see [Types](#types)                                                                                                |
-| `globalCss`    | `string[]` | `[]`                      | Global stylesheets that declare the design tokens and the layers, in cascade order: `./` or `../` paths relative to the config, or package specifiers; see [Global CSS](#global-css) |
-| `layer`        | `string`   | unset                     | Cascade layer the plugins put every module in; see [Cascade layers](#cascade-layers)                                                                                                 |
-| `tsconfig`     | `string`   | `"tsconfig.json"`         | The tsconfig whose program `check` reads for the usage of the classes, relative to the config; the projects it references are read too                                               |
-| `baseline`     | `boolean`  | `false`                   | Report every feature that is not Baseline newly available, by the data of web-features, which the project installs; see [Baseline](#baseline)                                        |
+| Option      | Type       | Default                   | Description                                                                                                                                                                          |
+| ----------- | ---------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `include`   | `string[]` | `["src/**/*.module.css"]` | Globs of the CSS Modules files                                                                                                                                                       |
+| `exclude`   | `string[]` | `[]`                      | Globs of files and directories to leave out                                                                                                                                          |
+| `silent`    | `boolean`  | `false`                   | Leave out the line `check` prints when it finds no problem. Diagnostics, the count of problems and errors are always printed                                                         |
+| `globalCss` | `string[]` | `[]`                      | Global stylesheets that declare the design tokens and the layers, in cascade order: `./` or `../` paths relative to the config, or package specifiers; see [Global CSS](#global-css) |
+| `layer`     | `string`   | unset                     | Cascade layer the plugins put every module in; see [Cascade layers](#cascade-layers)                                                                                                 |
+| `tsconfig`  | `string`   | `"tsconfig.json"`         | The tsconfig whose program `check` reads for the usage of the classes, relative to the config; the projects it references are read too                                               |
+| `rules`     | `object`   | `{}`                      | Turn rules off, or `baseline` on, by rule ID; see [Turning rules off](#turning-rules-off)                                                                                            |
 
 `include` and `exclude`:
 
@@ -201,7 +186,7 @@ export default defineConfig({
 - `node_modules` is always left out.
 - Parentheses, brackets and braces are glob syntax. A Next.js route group is escaped, `"app/\\(marketing\\)/**/*.module.css"`, or reached through `app/**/*.module.css`.
 
-A config that cannot be loaded, has no default export, holds an unknown key, or gives a key a value of the wrong type stops every command with exit code 2. A key set to `undefined` counts as unset.
+A config that cannot be loaded, has no default export, holds an unknown key, gives a key a value of the wrong type, or names in `rules` a rule it cannot set stops every command with exit code 2. A key set to `undefined` counts as unset.
 
 ## Rules
 
@@ -234,6 +219,25 @@ Every problem is an error. The rules of a check are named after it (`usage/`, `p
 
 `invalid-composes` reports `composes` outside a top-level rule whose selector is a single local class: in a rule of any other selector, which both bundlers reject, and in a nested rule or a rule inside `@media`, `@layer`, `@scope` or another at-rule, which lightningcss rejects (postcss-modules builds `composes` inside an at-rule). With a `layer`, `layer/composes` reports every `composes` instead.
 
+### Turning rules off
+
+Every rule is on but `baseline`. `rules` in the config turns a rule off with `"off"`, or on with `"error"`:
+
+```ts
+import { defineConfig } from "@better-css-modules/core";
+
+export default defineConfig({
+  rules: {
+    "usage/unanalyzable": "off",
+    "tokens/font-family": "off",
+    baseline: "error",
+  },
+});
+```
+
+- A rule that is off reports nothing, as if every file disabled it file-wide. With `usage/unanalyzable` off, a module whose usage cannot be traced counts every class as used.
+- A rule is named by its ID, as in a disable comment; each `tokens/<category>` is a rule of its own. A prefix such as `tokens/*`, an unknown rule, a value other than `"off"` and `"error"`, and the rules no comment can disable (`layer/composes`, `syntax`, `invalid-composes` and `invalid-disable`) are mistakes in the config.
+
 ### Disable comments
 
 ```css
@@ -261,7 +265,7 @@ Every problem is an error. The rules of a check are named after it (`usage/`, `p
 - `baseline` takes only the next-line form.
 - The comments work the same in the project's own global CSS.
 
-A comment that cannot be followed silences nothing and is reported as `invalid-disable`. So is a comment that silences nothing: one left behind after a fix, one with a blank line before its target, one naming a rule that does not report there. They are checked once everything else is. In `src/bad.module.css`:
+A comment that cannot be followed silences nothing and is reported as `invalid-disable`. So is a comment that silences nothing: one left behind after a fix, one with a blank line before its target, one naming a rule that does not report there or that `rules` turns off. They are checked once everything else is. In `src/bad.module.css`:
 
 ```css
 .bad {
@@ -304,21 +308,7 @@ declare const styles: {
 export default styles;
 ```
 
-With `namedExports: true`, the classes are named exports, as webpack's css-loader and Rspack's built-in CSS export them:
-
-```ts
-declare const _0: string;
-export { _0 as container };
-declare const _1: string;
-export { _1 as "primary-btn" };
-export declare const __esModule: true;
-```
-
-`__esModule` makes TypeScript reject `import styles from`, which is `undefined` at runtime under those bundlers; import the module as a namespace (`import * as styles`) or by name (`import { container }`). A class named `default` or `__esModule` is left out of the type: css-loader exports `default` as `_default` while Rspack makes it the default export, so rename it.
-
-Each key maps back to the selector where the stylesheet first declares it, so go-to-definition on `styles.container`, or on `container` imported by name, opens the stylesheet at `.container`. Every `.module.css` TypeScript reads gets its type, whatever `include` says.
-
-The content mapper reads `namedExports` from the `better-css-modules.config.*` nearest above the tsconfig, and TypeScript runs it again for every stylesheet when that file changes. A config it cannot load is reported on the `contentMappers` entry. A stylesheet that does not parse reads as a module without keys; `check` and the bundlers say why. The content mapper never reports a diagnostic of its own: after one, tsc would report no type error anywhere in the program.
+Each key maps back to the selector where the stylesheet first declares it, so go-to-definition on `styles.container` opens the stylesheet at `.container`. Every `.module.css` TypeScript reads gets its type, whatever `include` says: the content mapper reads no config. A stylesheet that does not parse reads as a module without keys; `check` and the bundlers say why. The content mapper never reports a diagnostic of its own: after one, tsc would report no type error anywhere in the program.
 
 ### What the type contains
 
@@ -381,7 +371,7 @@ src/list.module.css:7:1 error pure/at-rule: @font-face is global and takes effec
 
 | Rule             | Reported at   | What it reports                                                                                                                                                                                                                                                           |
 | ---------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pure/selector`  | the selector  | A selector without a local class: `a`, `:root`, `[data-state]`. This is the pure mode of lightningcss and css-loader, which refuse to build such a selector. Turbopack's own check is looser and builds some of them (`:root`, `html`)                                    |
+| `pure/selector`  | the selector  | A selector without a local class: `a`, `:root`, `[data-state]`. This is the pure mode of lightningcss, which refuses to build such a selector. Turbopack's own check is looser and builds some of them (`:root`, `html`)                                                  |
 | `pure/subject`   | the subject   | A selector whose subject, the element it styles, is not a local class: `.list a`, `.list > *`, `.list :not(.item)`. Give the element a class of its own, and space children with `gap` on the parent                                                                      |
 | `pure/global`    | the `:global` | `:global` in any form, and `@keyframes :global(name)`, except inside an `@scope (&)` (see [`@scope`](#markup-without-classes-scope)). Modes switch by overriding tokens, not by reaching outside the module                                                               |
 | `pure/id`        | the id        | An id selector: its specificity defeats overrides from outside the component                                                                                                                                                                                              |
@@ -444,7 +434,7 @@ What the `@scope` matches lies inside its root, so these reach no further than t
 - in the argument of another pseudo-class, such as `p:is(:global(.dark) *)`, which may match the ancestors of the root
 - in the root selector of the prelude, and in an `@scope` whose root bundlers do not count: a top-level one, or one without a root selector
 
-lightningcss builds `@scope (&)`: Turbopack, tsdown, and Vite with `css.transformer: "lightningcss"`. postcss-modules-local-by-default 4.2, which postcss-modules (Vite's default) and css-loader use, fails on `&` in the prelude. In Vite, install `lightningcss` and switch to it; PostCSS then no longer runs:
+lightningcss builds `@scope (&)`: Turbopack, tsdown, and Vite with `css.transformer: "lightningcss"`. postcss-modules-local-by-default 4.2, which postcss-modules (Vite's default) uses, fails on `&` in the prelude. In Vite, install `lightningcss` and switch to it; PostCSS then no longer runs:
 
 ```ts
 import { defineConfig } from "vite";
@@ -454,7 +444,7 @@ export default defineConfig({
 });
 ```
 
-With css-loader, root the `@scope` at a local class of the markup inside the rule (`@scope (.body)`). postcss-modules-local-by-default splits the prelude at every `to`, inside class names too, so a class such as `.button` or `.toc` comes out broken there. `packages/core/tests/bundler-parity.test.ts` pins what the bundlers emit for each form.
+To stay on postcss-modules, root the `@scope` at a local class of the markup inside the rule (`@scope (.body)`). postcss-modules-local-by-default splits the prelude at every `to`, inside class names too, so a class such as `.button` or `.toc` comes out broken there. `packages/core/tests/bundler-parity.test.ts` pins what the bundlers emit for each form.
 
 ## Token enforcement
 
@@ -901,12 +891,10 @@ reaches the CSS Modules transform as
 
 ### Bundlers
 
-The wrapping has to happen before the CSS Modules transform. Builds in the tests keep it so for Vite, tsdown (`vp pack`), Rollup, esbuild, webpack with css-loader, and Rspack 1 and 2 with css-loader (`packages/unplugin/tests/layer.test.ts`), and for Next.js 16 with Turbopack (`examples/nextjs/tests/build.test.ts`). Rspack's built-in CSS wraps in the same order, but only a build by hand has shown it.
+The wrapping has to happen before the CSS Modules transform. Builds in the tests keep it so for Vite and tsdown (`vp pack`) (`packages/vite/tests/layer.test.ts`), and for Next.js 16 with Turbopack (`examples/nextjs/tests/build.test.ts`).
 
-- With webpack, Rspack and esbuild, the source map of a module points into the wrapped text, a few lines below where a rule was written. Vite, Rollup and Turbopack map it back to the module as written.
-- webpack's experimental built-in CSS (`experiments.css`) leaves the first class after an `@layer` statement unscoped, with or without this tool. Use css-loader.
 - `withBetterCssModules` adds its loader to `turbopack.rules["*.module.css"]` only when the config names a layer. The loader runs before any loaders already under that key, and the files stay CSS Modules under their own names; a list of several rules under that key is refused. Next.js does not document loaders for stylesheets, so the example's build test is what holds this.
-- Vite's dev server and `next dev` read the config when they start; restart them after changing it. webpack, Rspack, Rollup and esbuild read it again at each rebuild in watch mode. A change to the global CSS is picked up as it happens.
+- Vite's dev server and `next dev` read the config when they start; restart them after changing it. A change to the global CSS is picked up as it happens.
 - Storybook with `@storybook/nextjs-vite` builds with Vite, so the Turbopack loader does not run there. Add the Vite plugin to Storybook's Vite config:
 
   ```ts
@@ -928,13 +916,13 @@ The wrapping has to happen before the CSS Modules transform. Builds in the tests
 
 ## Baseline
 
-Turn on `baseline`, and `check` reports every feature of the stylesheets that is not yet [Baseline](https://web.dev/baseline) newly available: one that a core browser (Chrome, Edge, Firefox or Safari, on the desktop or the phone) does not ship.
+Turn the `baseline` rule on, and `check` reports every feature of the stylesheets that is not yet [Baseline](https://web.dev/baseline) newly available: one that a core browser (Chrome, Edge, Firefox or Safari, on the desktop or the phone) does not ship.
 
 ```ts
 import { defineConfig } from "@better-css-modules/core";
 
 export default defineConfig({
-  baseline: true,
+  rules: { baseline: "error" },
 });
 ```
 
@@ -961,12 +949,8 @@ src/code.module.css:32:3 error baseline: the property forced-color-adjust has li
 | [@better-css-modules/core](./packages/core)           | `defineConfig` for the config file, and the API the CLI and the plugins are built on |
 | [@better-css-modules/turbopack](./packages/turbopack) | Next.js (Turbopack) integration                                                      |
 | [@better-css-modules/vite](./packages/vite)           | Vite plugin                                                                          |
-| [@better-css-modules/webpack](./packages/webpack)     | webpack plugin                                                                       |
-| [@better-css-modules/rspack](./packages/rspack)       | Rspack plugin                                                                        |
-| [@better-css-modules/rollup](./packages/rollup)       | Rollup plugin                                                                        |
-| [@better-css-modules/esbuild](./packages/esbuild)     | esbuild plugin                                                                       |
 
-All packages are ESM only and need Node.js 24 or later. The plugins take their bundler as a peer dependency: `vite` 8, `webpack` 5, `@rspack/core` 1 or 2, `rollup` 4, `esbuild` 0.28 and `next` 16.
+All packages are ESM only and need Node.js 24 or later. The plugins take their bundler as a peer dependency: `vite` 8 and `next` 16.
 
 ## Examples
 

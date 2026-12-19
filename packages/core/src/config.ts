@@ -1,6 +1,12 @@
 import { createJiti } from "jiti";
 import path from "node:path";
 import fs from "node:fs";
+import {
+  type ConfigurableRuleId,
+  isConfigurable,
+  OFF_BY_DEFAULT,
+  whyNotConfigurable,
+} from "./rules.js";
 
 /** The config as written in `better-css-modules.config.*`; every key is optional. */
 export interface Config {
@@ -10,11 +16,6 @@ export interface Config {
   exclude?: string[];
   /** Leave out the progress lines; diagnostics and errors are always printed */
   silent?: boolean;
-  /**
-   * Declare the classes as named exports instead of a default export, as
-   * webpack's css-loader and Rspack's built-in CSS export them by default.
-   */
-  namedExports?: boolean;
   /**
    * Global stylesheets that declare the design tokens, in cascade order:
    * `./` or `../` paths relative to the config, or package specifiers.
@@ -28,10 +29,13 @@ export interface Config {
    */
   tsconfig?: string;
   /**
-   * Report every feature that is not Baseline newly available, by the data of
-   * web-features, which the project installs alongside.
+   * Turn rules off or on by the ID diagnostics carry and disable comments name,
+   * `tokens/<category>` for each category. Every rule is on but `baseline`,
+   * which reports what is not Baseline newly available by the data of
+   * web-features, installed alongside. A rule that is off reports nothing, as
+   * if every file disabled it file-wide.
    */
-  baseline?: boolean;
+  rules?: { [rule in ConfigurableRuleId]?: "off" | "error" };
 }
 
 /** The config with its defaults filled in, checked, and tied to the project root. */
@@ -43,12 +47,12 @@ export interface ResolvedConfig {
   include: string[];
   exclude: string[];
   silent: boolean;
-  namedExports: boolean;
   globalCss: string[];
   layer?: string;
   /** Absolute path. */
   tsconfig: string;
-  baseline: boolean;
+  /** The rules that report nothing: those `rules` turns off, and those off by default it leaves off. */
+  off: ConfigurableRuleId[];
 }
 
 /** A mistake in the config or the files it names, which stops a command or a build. */
@@ -70,13 +74,6 @@ function configFile(cwd: string): string | null {
     if (fs.existsSync(configPath)) return configPath;
   }
   return null;
-}
-
-export function nearestConfigFile(dir: string): string | null {
-  for (let current = path.resolve(dir); ; current = path.dirname(current)) {
-    const file = configFile(current);
-    if (file !== null || path.dirname(current) === current) return file;
-  }
 }
 
 /**
@@ -136,11 +133,10 @@ export function resolveConfig(
     "include",
     "exclude",
     "silent",
-    "namedExports",
     "globalCss",
     "layer",
     "tsconfig",
-    "baseline",
+    "rules",
   ] satisfies (keyof Config)[];
   for (const key of Object.keys(input)) {
     if (!(keys as string[]).includes(key)) fail(`unknown key "${key}"`);
@@ -183,6 +179,26 @@ export function resolveConfig(
     return fail(`"${key}" must be a boolean`);
   };
 
+  const off = (): ConfigurableRuleId[] => {
+    const value = input.rules;
+    if (value === undefined) return [...OFF_BY_DEFAULT];
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      return fail('"rules" must be an object');
+    }
+    const states = new Map<ConfigurableRuleId, "off" | "error">(
+      OFF_BY_DEFAULT.map((rule) => [rule, "off"]),
+    );
+    for (const [rule, state] of Object.entries(value)) {
+      if (!isConfigurable(rule)) return fail(`"rules": ${whyNotConfigurable(rule)}`);
+      if (state === undefined) continue;
+      if (state !== "off" && state !== "error") {
+        return fail(`"rules" must set ${rule} to "off" or "error"`);
+      }
+      states.set(rule, state);
+    }
+    return [...states].filter(([, state]) => state === "off").map(([rule]) => rule);
+  };
+
   const layer = string("layer");
   return {
     root,
@@ -190,11 +206,10 @@ export function resolveConfig(
     include: patterns("include", ["src/**/*.module.css"]),
     exclude: patterns("exclude", []),
     silent: boolean("silent"),
-    namedExports: boolean("namedExports"),
     globalCss: strings("globalCss", []),
     ...(layer === undefined ? {} : { layer }),
     tsconfig: path.resolve(root, string("tsconfig") ?? "tsconfig.json"),
-    baseline: boolean("baseline"),
+    off: off(),
   };
 }
 
