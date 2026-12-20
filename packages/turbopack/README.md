@@ -2,6 +2,8 @@
 
 Next.js (Turbopack) integration for better-css-modules. It puts every CSS Modules file in the cascade layer the config names. The types come from the content mapper of `@better-css-modules/core`, so a project that names no layer does not need this package.
 
+The integration is experimental and outside [semver](https://github.com/k35o/better-css-modules#versioning): it runs a loader on CSS Modules through `turbopack.rules` and leaves them CSS, which Next.js does not document, so it may change in any release.
+
 ## Install
 
 ```bash

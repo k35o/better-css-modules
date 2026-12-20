@@ -1,7 +1,7 @@
 {
   "name": "@better-css-modules/turbopack",
   "version": "0.7.0",
-  "description": "Next.js / Turbopack integration for better-css-modules",
+  "description": "Experimental Next.js / Turbopack integration for better-css-modules",
   "keywords": [
     "css-modules",
     "design-tokens",
