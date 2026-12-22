@@ -7,7 +7,7 @@ import {
   formatDiagnostic,
   formatGitHubAnnotation,
   loadConfig,
-} from "@better-css-modules/core";
+} from "@better-css-modules/core/internal";
 import pkg from "../package.json" with { type: "json" };
 
 const cli = cac("better-css-modules");

@@ -17,7 +17,7 @@ afterAll(async () => {
 
 // The published package is a copy, so that no devDependency of core, such as
 // @types/css-tree, resolves from next to its dist.
-it("typechecks a consumer of the built main entry that has only core's dependencies", async () => {
+it("typechecks a consumer of the built entries that has only core's dependencies", async () => {
   dir = await fs.mkdtemp(path.join(os.tmpdir(), "bcm-published-types-"));
   const installed = path.join(dir, "node_modules/@better-css-modules/core");
   await fs.mkdir(installed, { recursive: true });
@@ -47,19 +47,18 @@ it("typechecks a consumer of the built main entry that has only core's dependenc
   );
   await fs.writeFile(
     path.join(dir, "main.ts"),
-    `import {
+    `import { type Config, defineConfig } from "@better-css-modules/core";
+import {
   type CheckResult,
-  type Config,
   ConfigError,
   check,
-  defineConfig,
   type Diagnostic,
   formatDiagnostic,
   formatGitHubAnnotation,
   loadConfig,
   type ResolvedConfig,
   type RuleId,
-} from "@better-css-modules/core";
+} from "@better-css-modules/core/internal";
 
 export const config: Config = defineConfig({ include: ["src/**/*.module.css"] });
 const resolved: ResolvedConfig = await loadConfig({ config: "better-css-modules.config.ts" });

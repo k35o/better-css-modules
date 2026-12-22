@@ -220,15 +220,16 @@ node(
 import * as core from "@better-css-modules/core";
 import * as internal from "@better-css-modules/core/internal";
 
-assert.equal(typeof core.check, "function");
+assert.equal(typeof core.defineConfig, "function");
 assert.equal(typeof internal.createLayerWrapper, "function");
 `,
 );
 typeCheck(
   cli,
-  `import { check, loadConfig, type Diagnostic } from "@better-css-modules/core";
-import { createLayerWrapper } from "@better-css-modules/core/internal";
+  `import { defineConfig } from "@better-css-modules/core";
+import { check, createLayerWrapper, loadConfig, type Diagnostic } from "@better-css-modules/core/internal";
 
+defineConfig({ layer: "components" });
 const config = await loadConfig({ config: "better-css-modules.config.mjs" });
 const diagnostics: Diagnostic[] = (await check(config)).diagnostics;
 createLayerWrapper(config);

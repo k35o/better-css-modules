@@ -47,7 +47,7 @@ async function loadTypeScript() {
     return { API, TypeFlags, SyntaxKind };
   } catch (cause) {
     throw new ConfigError(
-      "check reads the usage of the classes with TypeScript 7.1 or later; install it next to better-css-modules",
+      "check reads the usage of the classes with TypeScript 7.1 or a later 7.x; install it next to better-css-modules",
       { cause },
     );
   }

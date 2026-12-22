@@ -1,5 +1,4 @@
-import { loadConfig } from "@better-css-modules/core";
-import { createLayerWrapper } from "@better-css-modules/core/internal";
+import { createLayerWrapper, loadConfig } from "@better-css-modules/core/internal";
 import type { Plugin } from "vite";
 
 export interface Options {
