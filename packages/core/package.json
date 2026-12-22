@@ -1,6 +1,6 @@
 {
   "name": "@better-css-modules/core",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Content mapper, unused-class detection, token checks and config for better-css-modules",
   "keywords": [
     "css-modules",

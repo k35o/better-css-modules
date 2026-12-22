@@ -1,5 +1,26 @@
 # @better-css-modules/cli
 
+## 0.8.0
+
+### Minor Changes
+
+- The `namedExports` key is removed: every `.module.css` reads as an object of its classes, the default export Vite and Next.js give it. A `namedExports` left in a config stops every command and build as an unknown key. The content mapper no longer reads the config, so tsc no longer reports a config it cannot load on the `contentMappers` entry; `check` still does.
+
+- The main entry of `@better-css-modules/core` exports `defineConfig` and the `Config` type only. `check`, `loadConfig`, `exportTokens`, `formatDiagnostic`, `formatGitHubAnnotation`, `ConfigError` and the types `CheckResult`, `ResolvedConfig`, `Diagnostic`, `DtcgResolver`, `DtcgToken` and `RuleId` move to `@better-css-modules/core/internal`, which the CLI and the plugins share and which may change in any release. Code that called them can run the CLI instead: `better-css-modules check` exits with 1 when it reports a problem and 2 when the config is wrong, `--format github` prints GitHub Actions annotations, and `better-css-modules tokens` prints the DTCG resolver document `exportTokens` returned, as JSON. Code that keeps importing them from `./internal` has to pin core to an exact version.
+
+- The config takes `rules`, which turns a rule off with `"off"` or on with `"error"`, by the ID diagnostics carry and disable comments name; each `tokens/<category>` is a rule of its own. A rule that is off reports nothing, as if every file disabled it file-wide, and a disable comment naming it silences nothing and is reported as `invalid-disable`. An unknown rule, a value other than `"off"` and `"error"`, and `syntax`, `invalid-composes`, `invalid-disable` and `layer/composes`, which no disable comment can name either, stop every command and build as a config mistake, and are type errors in `defineConfig`.
+
+  The `baseline` key is removed. Write `rules: { baseline: "error" }` in its place; the baseline rule stays off until `rules` turns it on, and a `baseline` key left in a config stops every command and build as an unknown key. `ResolvedConfig` lists the rules that are off in `off`, in place of `baseline`.
+
+- The `typescript` peer of `@better-css-modules/core` narrows from `>=7.1.2` to `^7.1.2`. The content mapper and `typescript/sync`, which `check` reads the usage of the classes through, came in TypeScript 7.1, and a major release of TypeScript may change them. TypeScript 8 joins the range in a minor release once better-css-modules is tested with it.
+
+- `@better-css-modules/webpack`, `@better-css-modules/rspack`, `@better-css-modules/rollup` and `@better-css-modules/esbuild` are no longer released: modules are put in the `layer` by the Vite plugin, which tsdown takes as well, and by `withBetterCssModules` for Next.js (Turbopack). With another bundler the types and `check` work as before, and no module is put in a layer. The Vite plugin no longer goes through unplugin and returns one Vite `Plugin`.
+
+### Patch Changes
+
+- Updated dependencies:
+  - @better-css-modules/core@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes
