@@ -49,7 +49,7 @@ export async function loadBaseline(): Promise<Baseline> {
   } catch (error) {
     if ((error as { code?: unknown }).code !== "ERR_MODULE_NOT_FOUND") throw error;
     throw new ConfigError(
-      '"baseline" reads web-features, which is not installed; add web-features to the devDependencies of the project',
+      "the baseline rule reads web-features, which is not installed; add web-features to the devDependencies of the project",
       { cause: error },
     );
   }
