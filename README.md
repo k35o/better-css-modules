@@ -52,6 +52,26 @@ Without the flag, tsc stops with `TS18068: Content mappers require the '--runExt
 
 `check` reads the program of `tsconfig.json` next to the config, and the projects it references. Name another one with the `tsconfig` key.
 
+Other tools that open the tsconfig ask for the same permission in their own way:
+
+- **Type-aware lint in Vite+** (`vp check`, `vp lint`) runs oxc's tsrs, which reports a tsconfig with `contentMappers` as invalid unless `TSRS_LINT_RUN_EXTERNAL_CODE` is `1`. Set it in `vite.config.ts`, which every `vp check` reads:
+
+  ```ts
+  process.env.TSRS_LINT_RUN_EXTERNAL_CODE ??= "1";
+  ```
+
+- **Declarations from tsdown** (`vp pack`, or tsdown itself) stop at `` Content mappers require `tsgo.runExternalCode: true` `` when TypeScript Go emits them. Pass it with the `dts` options, under `pack` in `vite.config.ts`:
+
+  ```ts
+  dts: { tsgo: { runExternalCode: true } },
+  ```
+
+The entry needs no `extensions` because core declares `.module.css` as its own. tsdown reads the extensions from the tsconfig alone, and so does tsrs before 7.1.0-rc (Vite+ 1.9 and earlier). With either, list them in the entry:
+
+```json
+"contentMappers": [{ "package": "@better-css-modules/core", "extensions": [".module.css"] }]
+```
+
 ### Next.js (Turbopack)
 
 `next build` type-checks with tsc and does not pass `--runExternalCode`, so with a content mapper in `tsconfig.json` it stops at `TS18068`. Turn its type-check off and run tsc yourself, for example as `"typecheck": "next typegen && tsc --noEmit --runExternalCode"`:
