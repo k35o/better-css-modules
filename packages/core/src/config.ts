@@ -11,11 +11,6 @@ export interface Config {
   /** Leave out the progress lines; diagnostics and errors are always printed */
   silent?: boolean;
   /**
-   * Declare the classes as named exports instead of a default export, as
-   * webpack's css-loader and Rspack's built-in CSS export them by default.
-   */
-  namedExports?: boolean;
-  /**
    * Global stylesheets that declare the design tokens, in cascade order:
    * `./` or `../` paths relative to the config, or package specifiers.
    */
@@ -43,7 +38,6 @@ export interface ResolvedConfig {
   include: string[];
   exclude: string[];
   silent: boolean;
-  namedExports: boolean;
   globalCss: string[];
   layer?: string;
   /** Absolute path. */
@@ -70,13 +64,6 @@ function configFile(cwd: string): string | null {
     if (fs.existsSync(configPath)) return configPath;
   }
   return null;
-}
-
-export function nearestConfigFile(dir: string): string | null {
-  for (let current = path.resolve(dir); ; current = path.dirname(current)) {
-    const file = configFile(current);
-    if (file !== null || path.dirname(current) === current) return file;
-  }
 }
 
 /**
@@ -136,7 +123,6 @@ export function resolveConfig(
     "include",
     "exclude",
     "silent",
-    "namedExports",
     "globalCss",
     "layer",
     "tsconfig",
@@ -190,7 +176,6 @@ export function resolveConfig(
     include: patterns("include", ["src/**/*.module.css"]),
     exclude: patterns("exclude", []),
     silent: boolean("silent"),
-    namedExports: boolean("namedExports"),
     globalCss: strings("globalCss", []),
     ...(layer === undefined ? {} : { layer }),
     tsconfig: path.resolve(root, string("tsconfig") ?? "tsconfig.json"),

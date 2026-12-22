@@ -1,6 +1,6 @@
 # Contributing
 
-The repository is a pnpm workspace: the packages under `packages/` and the two apps under `examples/`, which use the packages from the workspace. `@better-css-modules/unplugin` is private: the five bundler plugins bundle it when they build.
+The repository is a pnpm workspace: the packages under `packages/` and the two apps under `examples/`, which use the packages from the workspace.
 
 ## Development
 
@@ -31,6 +31,6 @@ CI runs the same root scripts.
 
 ## Release
 
-Versioning and publishing use [pnpm's built-in release management](https://pnpm.io/versioning), driven in CI by [k35o/pnpm-release-action](https://github.com/k35o/pnpm-release-action) (`.github/workflows/release.yml`). The eight published packages share one version.
+Versioning and publishing use [pnpm's built-in release management](https://pnpm.io/versioning), driven in CI by [k35o/pnpm-release-action](https://github.com/k35o/pnpm-release-action) (`.github/workflows/release.yml`). The four published packages share one version.
 
 Add a change intent with `pnpm change` (changesets-format `.changeset/*.md`). An intent becomes one entry in the changelog of every package it names, and the entries of a release are ordered by file name. Merging to `main` opens or updates the release PR (branch `pnpm-release/main`), and merging that PR publishes to npm through OIDC trusted publishing.
