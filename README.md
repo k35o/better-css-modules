@@ -86,7 +86,7 @@ const nextConfig: NextConfig = {
 export default nextConfig;
 ```
 
-To put every module in a [layer](#cascade-layers), install `@better-css-modules/turbopack` and wrap the config in `withBetterCssModules`:
+To put every module in a [layer](#cascade-layers), install `@better-css-modules/turbopack`, an [experimental](#versioning) integration, and wrap the config in `withBetterCssModules`:
 
 ```ts
 import { withBetterCssModules } from "@better-css-modules/turbopack";
@@ -967,12 +967,41 @@ src/code.module.css:32:3 error baseline: the property forced-color-adjust has li
 | ----------------------------------------------------- | --------------------------------------------------------------------------------- |
 | [@better-css-modules/cli](./packages/cli)             | The `check` and `tokens` commands                                                 |
 | [@better-css-modules/core](./packages/core)           | `defineConfig` for the config file, and the content mapper that types CSS Modules |
-| [@better-css-modules/turbopack](./packages/turbopack) | Next.js (Turbopack) integration                                                   |
+| [@better-css-modules/turbopack](./packages/turbopack) | Next.js (Turbopack) integration, [experimental](#versioning)                      |
 | [@better-css-modules/vite](./packages/vite)           | Vite plugin                                                                       |
 
 All packages are ESM only and need Node.js 24 or later. The plugins take their bundler as a peer dependency: `vite` 8 and `next` 16.
 
 The main entry of core exports `defineConfig` and the `Config` type only. `@better-css-modules/core/internal` is what the CLI and the plugins share: it is for those packages only, outside semver, and may change in any release. The CLI and the plugins depend on core at the exact version they are released with, so each gets the internal entry it was built against.
+
+## Versioning
+
+From 1.0.0, the packages follow [semver](https://semver.org). They are released together, at one version.
+
+Only a major release changes:
+
+- The rule IDs, and which rules are on when `rules` names none
+- The keys of the config and the values they take, and which config file is read when none is named
+- How a disable comment is written
+- The commands and options of the CLI, and its [exit codes](#run-the-checks)
+- The rule ID and the position of a diagnostic, and the annotations of `--format github`
+- The shape of a module's [type](#types): a default export of an object whose values are `readonly string`
+- The shape of the document `tokens` prints, also when a revision of the DTCG format changes it
+- The options of the Vite plugin, and `defineConfig` and the `Config` type of core
+- The oldest Node.js, and the oldest version of each peer dependency, that the packages support
+
+A minor or a patch release may change:
+
+- The wording of a message
+- Which selectors are keys of a type, to follow what Vite and Turbopack build
+- What `baseline` reports, which moves with web-features and the date
+- `@better-css-modules/core/internal`, which only the CLI and the plugins use
+- `@better-css-modules/turbopack`, which is experimental: it runs a loader on CSS Modules through `turbopack.rules` and leaves them CSS, which Next.js does not document
+
+Rules grow in two ways:
+
+- A new rule ships off in a minor release and is turned on in the next major. `rules` turns it on before then.
+- A fix that makes a rule report what it used to miss ships in a minor release; `rules` turns the rule off until the code is fixed. A fix that makes a rule report less ships in a patch.
 
 ## Examples
 
