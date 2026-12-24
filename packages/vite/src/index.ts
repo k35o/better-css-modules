@@ -31,11 +31,13 @@ export default function betterCssModules(options: Options = {}): Plugin {
       // Vite and tsdown run their own CSS plugin, which applies CSS Modules,
       // before the plugins people add.
       order: "pre",
-      // A query (`?raw`, `?inline`) asks for something other than the stylesheet.
-      filter: { id: /\.css$/ },
+      // As Vite's own CSS plugin does, take a stylesheet behind a query too: `?inline`,
+      // and `?direct` for a <link> in dev. `?raw` and `?url` are JavaScript by now.
+      filter: { id: { include: /\.css(?:\?|$)/, exclude: /[?&](?:raw|url)\b/ } },
       async handler(code, id) {
         const wrap = await (wrapper ??= load());
-        return wrap(code, id, (file) => this.addWatchFile(file));
+        const stylesheet = id.replace(/(?<=\.css)\?.*$/, "");
+        return wrap(code, stylesheet, (file) => this.addWatchFile(file));
       },
     },
   };

@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import postcss from "postcss";
-import { build as vite, type Rolldown } from "vite";
+import { build as vite, createServer, type Rolldown } from "vite";
 import { build as tsdown } from "vite/pack";
 import betterCssModules, { type Options } from "../src/index.js";
 
@@ -129,6 +129,49 @@ describe("wrapping CSS Modules in a layer", () => {
   it("stops at a layer the global CSS does not declare", async () => {
     await expect(viteCss("button", { config: "undeclared-layer.config.mjs" })).rejects.toThrow(
       'layer "ui" is not declared by the global CSS',
+    );
+  });
+});
+
+describe("CSS Modules asked for with a query", () => {
+  /** What Vite's dev server answers for the module. */
+  async function serve(query: string): Promise<string> {
+    const server = await createServer({
+      root: dir,
+      configFile: false,
+      logLevel: "silent",
+      plugins: [betterCssModules()],
+      css: { modules: { generateScopedName: "[local]_scoped" } },
+      server: { middlewareMode: true, ws: false },
+    });
+    try {
+      const result = await server.transformRequest(`/src/button.module.css${query}`);
+      return result?.code ?? "";
+    } finally {
+      await server.close();
+    }
+  }
+
+  /** The string a module exports by default. */
+  const exported = (code: string): string =>
+    JSON.parse(/^export default (".*")/.exec(code)?.[1] ?? "null");
+
+  const wrapped = {
+    order: ["base", "components", "utilities"],
+    rules: { components: [".root_scoped", ".root_scoped:hover"] },
+  };
+
+  it("wraps the stylesheet a <link> loads from the dev server", async () => {
+    expect(layout(await serve("?direct"))).toEqual(wrapped);
+  });
+
+  it("wraps the stylesheet ?inline exports as a string", async () => {
+    expect(layout(exported(await serve("?inline")))).toEqual(wrapped);
+  });
+
+  it("leaves the source ?raw exports as written", async () => {
+    expect(exported(await serve("?raw"))).toBe(
+      ".root { color: red; }\n.root:hover { color: blue; }\n",
     );
   });
 });
