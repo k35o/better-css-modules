@@ -160,7 +160,7 @@ Every command takes `--config <path>` to use another config file, relative to th
 ## Workflow
 
 - **Type-check with the content mapper.** `"typecheck": "tsc --noEmit --runExternalCode"`. With Next.js, `next typegen` writes its route types first: `"typecheck": "next typegen && tsc --noEmit --runExternalCode"`.
-- **Check in CI.** Run `better-css-modules check --format github`, which annotates the pull request.
+- **Check in CI.** Run `better-css-modules check --format github`, which annotates the pull request from any directory of the repository.
 - **Check once before a commit.** The CLI takes no file arguments, because a change to one file can leave a class in another unused. Run one check of the whole project when a stylesheet or a source changes. With lint-staged, or `staged` in Vite+, a function drops the list of files:
 
   ```ts

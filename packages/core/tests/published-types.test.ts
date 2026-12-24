@@ -65,7 +65,7 @@ const resolved: ResolvedConfig = await loadConfig({ config: "better-css-modules.
 const checked: CheckResult = await check(resolved);
 export const rule: RuleId = "tokens/color";
 const diagnostics: Diagnostic[] = checked.diagnostics;
-export const lines = diagnostics.flatMap((d) => [formatDiagnostic(d, "."), formatGitHubAnnotation(d, ".")]);
+export const lines = diagnostics.flatMap((d) => [formatDiagnostic(d, "."), formatGitHubAnnotation(d)]);
 export const error = new ConfigError("broken");
 `,
   );

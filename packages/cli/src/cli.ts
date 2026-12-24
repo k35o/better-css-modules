@@ -27,7 +27,6 @@ cli
       process.exitCode = 2;
       return;
     }
-    const cwd = process.cwd();
     const config = await loadConfig({ config: options.config });
     const { diagnostics, modules, tokens } = await check(config);
 
@@ -40,8 +39,13 @@ cli
       }
       return;
     }
-    const formatter = options.format === "github" ? formatGitHubAnnotation : formatDiagnostic;
-    for (const diagnostic of diagnostics) console.log(formatter(diagnostic, cwd));
+    for (const diagnostic of diagnostics) {
+      console.log(
+        options.format === "github"
+          ? formatGitHubAnnotation(diagnostic)
+          : formatDiagnostic(diagnostic, process.cwd()),
+      );
+    }
     console.log(`[better-css-modules] ${diagnostics.length} problem(s)`);
     process.exitCode = 1;
   });
