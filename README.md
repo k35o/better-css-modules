@@ -126,7 +126,7 @@ export default defineConfig({
 });
 ```
 
-The plugin puts every module in the layer the config names, and leaves the modules alone without one. Its one option is the config file to use, relative to the working directory: `betterCssModules({ config: "apps/web/better-css-modules.config.ts" })`. Without it the plugin reads the `better-css-modules.config.*` in the working directory. The directory of the config file is the project root, and `include` stays inside it, so put the config in a directory that holds the stylesheets. Everything else goes in the config file, which the CLI reads too.
+The plugin puts every module in the layer the config names, and leaves the modules alone without one. Its one option is the config file to use, relative to the working directory: `betterCssModules({ config: "apps/web/better-css-modules.config.ts" })`. Without it the plugin reads the `better-css-modules.config.*` in the working directory, and stops the build when there is none. The directory of the config file is the project root, and `include` stays inside it, so put the config in a directory that holds the stylesheets. Everything else goes in the config file, which the CLI reads too.
 
 ### Run the checks
 
@@ -172,7 +172,7 @@ Every command takes `--config <path>` to use another config file, relative to th
 
 ## Configuration
 
-The config is the default export of `better-css-modules.config.ts` (or `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`). Without a config file, the defaults apply.
+The config is the default export of `better-css-modules.config.ts` (or `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`). Without a config file, the CLI runs with the defaults and the Vite plugin stops the build.
 
 ```ts
 import { defineConfig } from "@better-css-modules/core";

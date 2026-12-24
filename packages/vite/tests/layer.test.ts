@@ -131,6 +131,18 @@ describe("wrapping CSS Modules in a layer", () => {
       'layer "ui" is not declared by the global CSS',
     );
   });
+
+  it("stops when the working directory has no config file", async () => {
+    const elsewhere = path.join(dir, "src");
+    process.chdir(elsewhere);
+    try {
+      await expect(viteCss("button")).rejects.toThrow(
+        `no better-css-modules.config.* in the working directory ${elsewhere}`,
+      );
+    } finally {
+      process.chdir(dir);
+    }
+  });
 });
 
 describe("CSS Modules asked for with a query", () => {
