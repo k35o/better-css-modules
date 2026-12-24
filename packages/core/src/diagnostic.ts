@@ -22,14 +22,15 @@ export function formatDiagnostic(diagnostic: Diagnostic, cwd: string): string {
   return `${path.relative(cwd, file)}:${line}:${column} error ${rule}: ${message}`;
 }
 
-/** GitHub Actions workflow command that annotates the file in a pull request. */
-export function formatGitHubAnnotation(diagnostic: Diagnostic, cwd: string): string {
+/**
+ * GitHub Actions workflow command that annotates the file in a pull request.
+ *
+ * The path is absolute: the runner makes one relative to the repository, and
+ * takes a relative one as it is, wherever in the repository the command ran.
+ */
+export function formatGitHubAnnotation(diagnostic: Diagnostic): string {
   const { file, line, column, endLine, endColumn, rule, message } = diagnostic;
-  const properties = [
-    `file=${escapeProperty(path.relative(cwd, file))}`,
-    `line=${line}`,
-    `col=${column}`,
-  ];
+  const properties = [`file=${escapeProperty(file)}`, `line=${line}`, `col=${column}`];
   if (endLine !== undefined) properties.push(`endLine=${endLine}`);
   if (endColumn !== undefined) properties.push(`endColumn=${endColumn}`);
   properties.push(`title=${escapeProperty(rule)}`);
