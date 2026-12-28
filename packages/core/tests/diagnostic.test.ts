@@ -25,25 +25,22 @@ describe("formatDiagnostic", () => {
 });
 
 describe("formatGitHubAnnotation", () => {
-  it("emits an error workflow command with the range and rule", () => {
-    expect(formatGitHubAnnotation(diagnostic, "/project")).toBe(
-      "::error file=src/a.module.css,line=3,col=5,endLine=3,endColumn=7,title=usage/unused-class::.x is never used",
+  it("emits an error workflow command with the absolute path, the range and the rule", () => {
+    expect(formatGitHubAnnotation(diagnostic)).toBe(
+      "::error file=/project/src/a.module.css,line=3,col=5,endLine=3,endColumn=7,title=usage/unused-class::.x is never used",
     );
   });
 
   it("escapes characters that would break the command", () => {
-    const annotated = formatGitHubAnnotation(
-      {
-        ...diagnostic,
-        endLine: undefined,
-        endColumn: undefined,
-        file: "/project/a,b.css",
-        message: "x\ny%",
-      },
-      "/project",
-    );
+    const annotated = formatGitHubAnnotation({
+      ...diagnostic,
+      endLine: undefined,
+      endColumn: undefined,
+      file: "/project/a,b.css",
+      message: "x\ny%",
+    });
     expect(annotated).toBe(
-      "::error file=a%2Cb.css,line=3,col=5,title=usage/unused-class::x%0Ay%25",
+      "::error file=/project/a%2Cb.css,line=3,col=5,title=usage/unused-class::x%0Ay%25",
     );
   });
 });

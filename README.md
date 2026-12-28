@@ -126,7 +126,7 @@ export default defineConfig({
 });
 ```
 
-The plugin puts every module in the layer the config names, and leaves the modules alone without one. Its one option is the config file to use, relative to the working directory: `betterCssModules({ config: "apps/web/better-css-modules.config.ts" })`. Without it the plugin reads the `better-css-modules.config.*` in the working directory. The directory of the config file is the project root, and `include` stays inside it, so put the config in a directory that holds the stylesheets. Everything else goes in the config file, which the CLI reads too.
+The plugin puts every module in the layer the config names, and leaves the modules alone without one. Its one option is the config file to use, relative to the working directory: `betterCssModules({ config: "apps/web/better-css-modules.config.ts" })`. Without it the plugin reads the `better-css-modules.config.*` in the working directory, and stops the build when there is none. The directory of the config file is the project root, and `include` stays inside it, so put the config in a directory that holds the stylesheets. Everything else goes in the config file, which the CLI reads too.
 
 ### Run the checks
 
@@ -160,7 +160,7 @@ Every command takes `--config <path>` to use another config file, relative to th
 ## Workflow
 
 - **Type-check with the content mapper.** `"typecheck": "tsc --noEmit --runExternalCode"`. With Next.js, `next typegen` writes its route types first: `"typecheck": "next typegen && tsc --noEmit --runExternalCode"`.
-- **Check in CI.** Run `better-css-modules check --format github`, which annotates the pull request.
+- **Check in CI.** Run `better-css-modules check --format github`, which annotates the pull request from any directory of the repository.
 - **Check once before a commit.** The CLI takes no file arguments, because a change to one file can leave a class in another unused. Run one check of the whole project when a stylesheet or a source changes. With lint-staged, or `staged` in Vite+, a function drops the list of files:
 
   ```ts
@@ -172,7 +172,7 @@ Every command takes `--config <path>` to use another config file, relative to th
 
 ## Configuration
 
-The config is the default export of `better-css-modules.config.ts` (or `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`). Without a config file, the defaults apply.
+The config is the default export of `better-css-modules.config.ts` (or `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`). Without a config file, the CLI runs with the defaults and the Vite plugin stops the build.
 
 ```ts
 import { defineConfig } from "@better-css-modules/core";
