@@ -1,14 +1,14 @@
 # @better-css-modules/vite
 
-Vite plugin for better-css-modules. It puts every CSS Modules file in the cascade layer the config names, and leaves the files as written without one. The types come from the content mapper of `@better-css-modules/core`.
+Vite plugin for better-css-modules. It puts every CSS Modules file in the cascade layer the config names, and leaves the files as written without one. The types come from the content mapper of `better-css-modules`.
 
 ## Install
 
 ```bash
-pnpm add -D @better-css-modules/vite @better-css-modules/core @better-css-modules/cli
+pnpm add -D @better-css-modules/vite better-css-modules
 ```
 
-The config file imports `defineConfig` from `@better-css-modules/core`, and the CLI runs `check`. The plugin needs Vite 8.
+The config file imports `defineConfig` from `better-css-modules`, whose CLI runs `check`. The plugin needs Vite 8.
 
 ## Usage
 

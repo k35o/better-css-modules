@@ -11,7 +11,7 @@ export default defineConfig({
       },
       test: {
         command: "vp test",
-        // @better-css-modules/core resolves through its dist, which CI does
+        // better-css-modules resolves through its dist, which CI does
         // not build before running the tests.
         dependsOn: [{ task: "build", from: "dependencies" }],
         // Uncached like the package.json test scripts of the other packages.

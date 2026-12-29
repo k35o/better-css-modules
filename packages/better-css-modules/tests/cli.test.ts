@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { useContentMapper } from "../../core/tests/fixtures/typescript.js";
+import { useContentMapper } from "./fixtures/typescript.js";
 import pkg from "../package.json" with { type: "json" };
 
 // The bin as it is installed, so the tests cover the wiring users run.

@@ -8,7 +8,7 @@ export default defineConfig({
     tasks: {
       test: {
         command: "vp test",
-        // The build loads the built Vite plugin and core.
+        // The build loads the built Vite plugin and better-css-modules.
         dependsOn: [{ task: "build", from: "devDependencies" }],
         cache: false,
       },

@@ -11,7 +11,7 @@ export default defineConfig({
       },
       test: {
         command: "vp test",
-        // A test typechecks the built declarations.
+        // The tests run the built bin and typecheck the built declarations.
         dependsOn: ["build"],
         cache: false,
       },
@@ -20,6 +20,7 @@ export default defineConfig({
   pack: {
     entry: {
       index: "src/index.ts",
+      cli: "src/cli.ts",
       internal: "src/internal.ts",
       mapper: "src/mapper.ts",
     },

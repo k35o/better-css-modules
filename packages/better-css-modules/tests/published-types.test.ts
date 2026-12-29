@@ -15,11 +15,11 @@ afterAll(async () => {
   await fs.rm(dir, { recursive: true, force: true });
 });
 
-// The published package is a copy, so that no devDependency of core, such as
+// The published package is a copy, so that none of its devDependencies, such as
 // @types/css-tree, resolves from next to its dist.
-it("typechecks a consumer of the built entries that has only core's dependencies", async () => {
+it("typechecks a consumer of the built entries that has only its dependencies", async () => {
   dir = await fs.mkdtemp(path.join(os.tmpdir(), "bcm-published-types-"));
-  const installed = path.join(dir, "node_modules/@better-css-modules/core");
+  const installed = path.join(dir, "node_modules/better-css-modules");
   await fs.mkdir(installed, { recursive: true });
   await fs.cp(path.join(pkgDir, "dist"), path.join(installed, "dist"), { recursive: true });
   const manifest = await fs.readFile(path.join(pkgDir, "package.json"), "utf-8");
@@ -47,25 +47,17 @@ it("typechecks a consumer of the built entries that has only core's dependencies
   );
   await fs.writeFile(
     path.join(dir, "main.ts"),
-    `import { type Config, defineConfig } from "@better-css-modules/core";
+    `import { type Config, defineConfig } from "better-css-modules";
 import {
-  type CheckResult,
   ConfigError,
-  check,
-  type Diagnostic,
-  formatDiagnostic,
-  formatGitHubAnnotation,
+  createLayerWrapper,
+  type LayerConfig,
   loadConfig,
-  type ResolvedConfig,
-  type RuleId,
-} from "@better-css-modules/core/internal";
+} from "better-css-modules/internal";
 
 export const config: Config = defineConfig({ include: ["src/**/*.module.css"] });
-const resolved: ResolvedConfig = await loadConfig({ config: "better-css-modules.config.ts" });
-const checked: CheckResult = await check(resolved);
-export const rule: RuleId = "tokens/color";
-const diagnostics: Diagnostic[] = checked.diagnostics;
-export const lines = diagnostics.flatMap((d) => [formatDiagnostic(d, "."), formatGitHubAnnotation(d)]);
+const resolved: LayerConfig = await loadConfig({ config: "better-css-modules.config.ts" });
+export const wrap = createLayerWrapper(resolved);
 export const error = new ConfigError("broken");
 `,
   );

@@ -14,15 +14,15 @@ Types and design rules for CSS Modules. better-css-modules gives TypeScript the 
 ## Quick Start
 
 ```bash
-pnpm add -D @better-css-modules/cli @better-css-modules/core typescript
+pnpm add -D better-css-modules typescript
 ```
 
-better-css-modules needs TypeScript 7.1 or a later 7.x: core gives TypeScript the type of each stylesheet as a [content mapper](#types), and `check` reads how the sources use the classes through TypeScript's API.
+better-css-modules needs TypeScript 7.1 or a later 7.x: it gives TypeScript the type of each stylesheet as a [content mapper](#types), and `check` reads how the sources use the classes through TypeScript's API.
 
 Put the config in `better-css-modules.config.ts`, next to `package.json`:
 
 ```ts
-import { defineConfig } from "@better-css-modules/core";
+import { defineConfig } from "better-css-modules";
 
 export default defineConfig({
   globalCss: ["./src/app/globals.css"],
@@ -33,12 +33,12 @@ Every key is optional; see [Configuration](#configuration). The CSS Modules file
 
 ### TypeScript
 
-In `tsconfig.json`, list core as the content mapper of `.module.css`:
+In `tsconfig.json`, list better-css-modules as the content mapper of `.module.css`:
 
 ```json
 {
   "compilerOptions": {},
-  "contentMappers": [{ "package": "@better-css-modules/core" }]
+  "contentMappers": [{ "package": "better-css-modules" }]
 }
 ```
 
@@ -66,10 +66,10 @@ Other tools that open the tsconfig ask for the same permission in their own way:
   dts: { tsgo: { runExternalCode: true } },
   ```
 
-The entry needs no `extensions` because core declares `.module.css` as its own. tsdown reads the extensions from the tsconfig alone, and so does tsrs before 7.1.0-rc (Vite+ 1.9 and earlier). With either, list them in the entry:
+The entry needs no `extensions` because better-css-modules declares `.module.css` as its own. tsdown reads the extensions from the tsconfig alone, and so does tsrs before 7.1.0-rc (Vite+ 1.9 and earlier). With either, list them in the entry:
 
 ```json
-"contentMappers": [{ "package": "@better-css-modules/core", "extensions": [".module.css"] }]
+"contentMappers": [{ "package": "better-css-modules", "extensions": [".module.css"] }]
 ```
 
 ### Next.js (Turbopack)
@@ -175,7 +175,7 @@ Every command takes `--config <path>` to use another config file, relative to th
 The config is the default export of `better-css-modules.config.ts` (or `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`). Without a config file, the CLI runs with the defaults and the Vite plugin stops the build.
 
 ```ts
-import { defineConfig } from "@better-css-modules/core";
+import { defineConfig } from "better-css-modules";
 
 export default defineConfig({
   include: ["src/**/*.module.css"],
@@ -244,7 +244,7 @@ Every problem is an error. The rules of a check are named after it (`usage/`, `p
 Every rule is on but `baseline`. `rules` in the config turns a rule off with `"off"`, or on with `"error"`:
 
 ```ts
-import { defineConfig } from "@better-css-modules/core";
+import { defineConfig } from "better-css-modules";
 
 export default defineConfig({
   rules: {
@@ -346,7 +346,7 @@ Not part of the type:
 - `@value` names. lightningcss ignores `@value`; use custom properties instead.
 - Container names and grid areas, which neither bundler exports, and `view-transition-name` values, which only lightningcss does.
 
-Where the two bundlers disagree (`:global { ... }` blocks, `@value`, a quoted `animation-name`, `view-transition-name`), the type follows CSS Modules semantics, and `packages/core/tests/bundler-parity.test.ts` pins the difference down.
+Where the two bundlers disagree (`:global { ... }` blocks, `@value`, a quoted `animation-name`, `view-transition-name`), the type follows CSS Modules semantics, and `packages/better-css-modules/tests/bundler-parity.test.ts` pins the difference down.
 
 ## Unused class detection
 
@@ -403,7 +403,7 @@ src/list.module.css:7:1 error pure/at-rule: @font-face is global and takes effec
 - A nested rule is pure through the rule it is nested in, and `&` is a local subject: `.card { &:hover {} }` and `.card { .dark & {} }` pass; `.card { p {} }` is `pure/subject`.
 - A subject is local when it holds a local class (`button.primary:hover`), or is `:is()`, `:where()` or `:nth-child(… of …)` whose every selector has a local subject.
 - A local id makes a selector pure, as it does for bundlers, and `pure/id` reports it. A selector or subject made global is reported only as `pure/global`, and a subject written as an id only as `pure/id`: `:global(.x) {}` is one problem, not two.
-- `pure/selector` agrees with lightningcss in pure mode, with the selectors a `:global` makes impure reported as `pure/global`; `packages/core/tests/bundler-parity.test.ts` pins this down.
+- `pure/selector` agrees with lightningcss in pure mode, with the selectors a `:global` makes impure reported as `pure/global`; `packages/better-css-modules/tests/bundler-parity.test.ts` pins this down.
 - `@layer`, `@position-try` and the other at-rules are allowed.
 
 ### Markup without classes: `@scope`
@@ -464,14 +464,14 @@ export default defineConfig({
 });
 ```
 
-To stay on postcss-modules, root the `@scope` at a local class of the markup inside the rule (`@scope (.body)`). postcss-modules-local-by-default splits the prelude at every `to`, inside class names too, so a class such as `.button` or `.toc` comes out broken there. `packages/core/tests/bundler-parity.test.ts` pins what the bundlers emit for each form.
+To stay on postcss-modules, root the `@scope` at a local class of the markup inside the rule (`@scope (.body)`). postcss-modules-local-by-default splits the prelude at every `to`, inside class names too, so a class such as `.button` or `.toc` comes out broken there. `packages/better-css-modules/tests/bundler-parity.test.ts` pins what the bundlers emit for each form.
 
 ## Token enforcement
 
 Design tokens live in plain CSS. List the global stylesheets that declare them, your design system's first and then your own, and `check` holds every CSS module to them.
 
 ```ts
-import { defineConfig } from "@better-css-modules/core";
+import { defineConfig } from "better-css-modules";
 
 export default defineConfig({
   globalCss: ["@k8ordo/ui/design-system.css", "./src/globals.css"],
@@ -712,7 +712,7 @@ The categories are named after CSS, and some of Tailwind's namespaces are not:
 `better-css-modules.config.ts`:
 
 ```ts
-import { defineConfig } from "@better-css-modules/core";
+import { defineConfig } from "better-css-modules";
 
 export default defineConfig({
   globalCss: ["./src/app/globals.css"],
@@ -868,7 +868,7 @@ give `"color-fg-base": { "$type": "color", "$value": "{gray-900}" }` in the set 
 Name a layer, and the bundler plugins put every CSS Modules file the config includes in it, before the bundler's own CSS Modules transform runs. Styles in a later layer, or in no layer, then win over the modules whatever their specificity or load order. Without `layer` the plugins leave the CSS as written.
 
 ```ts
-import { defineConfig } from "@better-css-modules/core";
+import { defineConfig } from "better-css-modules";
 
 export default defineConfig({
   globalCss: ["./src/globals.css"],
@@ -939,7 +939,7 @@ The wrapping has to happen before the CSS Modules transform. Builds in the tests
 Turn the `baseline` rule on, and `check` reports every feature of the stylesheets that is not yet [Baseline](https://web.dev/baseline) newly available: one that a core browser (Chrome, Edge, Firefox or Safari, on the desktop or the phone) does not ship.
 
 ```ts
-import { defineConfig } from "@better-css-modules/core";
+import { defineConfig } from "better-css-modules";
 
 export default defineConfig({
   rules: { baseline: "error" },
@@ -963,16 +963,15 @@ src/code.module.css:32:3 error baseline: the property forced-color-adjust has li
 
 ## Packages
 
-| Package                                               | Description                                                                       |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------- |
-| [@better-css-modules/cli](./packages/cli)             | The `check` and `tokens` commands                                                 |
-| [@better-css-modules/core](./packages/core)           | `defineConfig` for the config file, and the content mapper that types CSS Modules |
-| [@better-css-modules/turbopack](./packages/turbopack) | Next.js (Turbopack) integration, [experimental](#versioning)                      |
-| [@better-css-modules/vite](./packages/vite)           | Vite plugin                                                                       |
+| Package                                               | Description                                                                                                          |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| [better-css-modules](./packages/better-css-modules)   | The `check` and `tokens` commands, `defineConfig` for the config file, and the content mapper that types CSS Modules |
+| [@better-css-modules/turbopack](./packages/turbopack) | Next.js (Turbopack) integration, [experimental](#versioning)                                                         |
+| [@better-css-modules/vite](./packages/vite)           | Vite plugin                                                                                                          |
 
 All packages are ESM only and need Node.js 24 or later. The plugins take their bundler as a peer dependency: `vite` 8 and `next` 16.
 
-The main entry of core exports `defineConfig` and the `Config` type only. `@better-css-modules/core/internal` is what the CLI and the plugins share: it is for those packages only, outside semver, and may change in any release. The CLI and the plugins depend on core at the exact version they are released with, so each gets the internal entry it was built against.
+The main entry of better-css-modules exports `defineConfig` and the `Config` type only. `better-css-modules/internal` is what the Vite plugin and the Turbopack integration are built on: it is for those two only, outside semver, and may change in any release. They depend on better-css-modules at the exact version they are released with, so each gets the internal entry it was built against.
 
 ## Versioning
 
@@ -987,7 +986,7 @@ Only a major release changes:
 - The rule ID and the position of a diagnostic, and the annotations of `--format github`
 - The shape of a module's [type](#types): a default export of an object whose values are `readonly string`
 - The shape of the document `tokens` prints, also when a revision of the DTCG format changes it
-- The options of the Vite plugin, and `defineConfig` and the `Config` type of core
+- The options of the Vite plugin, and `defineConfig` and the `Config` type
 - The oldest Node.js, and the oldest version of each peer dependency, that the packages support
 
 A minor or a patch release may change:
@@ -995,7 +994,7 @@ A minor or a patch release may change:
 - The wording of a message
 - Which selectors are keys of a type, to follow what Vite and Turbopack build
 - What `baseline` reports, which moves with web-features and the date
-- `@better-css-modules/core/internal`, which only the CLI and the plugins use
+- `better-css-modules/internal`, which only the Vite plugin and the Turbopack integration use
 - `@better-css-modules/turbopack`, which is experimental: it runs a loader on CSS Modules through `turbopack.rules` and leaves them CSS, which Next.js does not document
 
 Rules grow in two ways:

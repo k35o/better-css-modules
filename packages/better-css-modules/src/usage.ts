@@ -8,7 +8,7 @@ import { ConfigError, type ResolvedConfig } from "./config.js";
 import type { ClassOccurrence, CssModuleAnalysis, SourcePosition } from "./css.js";
 import type { Diagnostic } from "./diagnostic.js";
 
-const MAPPER = { package: "@better-css-modules/core" };
+const MAPPER = { package: "better-css-modules" };
 const MAPPED = ".module.css";
 
 interface Pattern {

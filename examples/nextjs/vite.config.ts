@@ -5,7 +5,7 @@ export default defineConfig({
     tasks: {
       test: {
         command: "vp test",
-        // next build loads the built Turbopack integration and core.
+        // next build loads the built Turbopack integration and better-css-modules.
         dependsOn: [{ task: "build", from: "devDependencies" }],
         cache: false,
       },

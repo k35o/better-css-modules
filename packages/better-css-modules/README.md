@@ -1,14 +1,35 @@
-# @better-css-modules/cli
+# better-css-modules
 
-The `check` and `tokens` commands of better-css-modules: a check for unused classes, impure modules and values that bypass the design tokens, and the tokens written out as DTCG.
+Types and design rules for CSS Modules: a TypeScript content mapper that gives every `.module.css` its exact type, a check for unused classes, impure modules and values that bypass the design tokens, and the tokens written out as DTCG.
 
 ## Install
 
 ```bash
-pnpm add -D @better-css-modules/cli @better-css-modules/core typescript
+pnpm add -D better-css-modules typescript
 ```
 
-The config file imports `defineConfig` from `@better-css-modules/core`. `check` reads the usage of the classes through TypeScript 7.1 or a later 7.x, with core as the content mapper of `.module.css` in `tsconfig.json`; see the [project README](https://github.com/k35o/better-css-modules#typescript).
+It needs TypeScript 7.1 or a later 7.x. List it under `contentMappers` in `tsconfig.json`, which types the CSS Modules and which `check` reads the usage of the classes through; see [TypeScript](https://github.com/k35o/better-css-modules#typescript) in the project README.
+
+To put the modules in a cascade layer, add [@better-css-modules/vite](https://github.com/k35o/better-css-modules/tree/main/packages/vite) or [@better-css-modules/turbopack](https://github.com/k35o/better-css-modules/tree/main/packages/turbopack).
+
+## The config file
+
+```ts
+// better-css-modules.config.ts
+import { defineConfig } from "better-css-modules";
+
+export default defineConfig({
+  globalCss: ["./src/globals.css"],
+  layer: "components",
+});
+```
+
+`defineConfig` returns the config as it is and types it. The settings, the rules and how to disable them are described in the project README:
+
+- [Configuration](https://github.com/k35o/better-css-modules#configuration)
+- [Rules](https://github.com/k35o/better-css-modules#rules) and [disable comments](https://github.com/k35o/better-css-modules#disable-comments)
+- [Workflow](https://github.com/k35o/better-css-modules#workflow): type-checking, CI and pre-commit
+- [Token export](https://github.com/k35o/better-css-modules#token-export): the DTCG document `tokens` prints
 
 ## Commands
 
@@ -45,14 +66,9 @@ and, when there are none:
 | 1    | Problems were found                                                                                                                                                                                                                                    |                                                                                                                              |
 | 2    | It could not run: an unknown command or option, an unknown `--format`, a config mistake, `include` matches no file, the global CSS cannot be read or does not declare the `layer`, or the tsconfig is missing, cannot be read or has no content mapper | It could not run: an unknown command or option, a config mistake, the global CSS cannot be read, or a token has no DTCG name |
 
-## Configuration
+## Exports
 
-The settings, the rules and how to disable them are described in the project README:
-
-- [Configuration](https://github.com/k35o/better-css-modules#configuration)
-- [Rules](https://github.com/k35o/better-css-modules#rules) and [disable comments](https://github.com/k35o/better-css-modules#disable-comments)
-- [Workflow](https://github.com/k35o/better-css-modules#workflow): type-checking, CI and pre-commit
-- [Token export](https://github.com/k35o/better-css-modules#token-export): the DTCG document `tokens` prints
+The main entry exports `defineConfig` and the `Config` type only. `better-css-modules/internal` is for the Vite plugin and the Turbopack integration only, outside semver, and may change in any release.
 
 ## License
 

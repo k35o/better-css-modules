@@ -177,7 +177,7 @@ type VarReading = "colors" | "shorthand-color" | "stop-color" | "unknown";
 /** Numbers are factors inside arithmetic on a token, and raw values anywhere else. */
 type Arithmetic = "none" | "raw" | "token";
 
-export interface CheckResult {
+interface CheckResult {
   /** The problems found, sorted. */
   diagnostics: Diagnostic[];
   /** How many CSS Modules files were checked. */
