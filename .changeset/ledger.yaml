@@ -184,6 +184,10 @@
   dir: packages/rspack
   intents:
     - brave-types-map
+"@better-css-modules/turbopack@0.10.0":
+  dir: packages/turbopack
+  intents:
+    - single-package
 "@better-css-modules/turbopack@0.2.0":
   dir: packages/turbopack
   intents:
@@ -210,6 +214,10 @@
     - turbopack-experimental
     - typescript-7-peer
     - vite-and-turbopack-only
+"@better-css-modules/vite@0.10.0":
+  dir: packages/vite
+  intents:
+    - single-package
 "@better-css-modules/vite@0.2.0":
   dir: packages/vite
   intents:
@@ -266,3 +274,7 @@
   dir: packages/webpack
   intents:
     - brave-types-map
+better-css-modules@0.10.0:
+  dir: packages/better-css-modules
+  intents:
+    - single-package
