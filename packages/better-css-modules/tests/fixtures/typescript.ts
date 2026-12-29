@@ -1,9 +1,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
-const CORE = path.resolve(import.meta.dirname, "../..");
+const PACKAGE = path.resolve(import.meta.dirname, "../..");
 
-export const CONTENT_MAPPER = { package: "@better-css-modules/core" };
+export const CONTENT_MAPPER = { package: "better-css-modules" };
 
 export async function useContentMapper(dir: string): Promise<void> {
   const file = path.join(dir, "tsconfig.json");
@@ -21,6 +21,6 @@ export async function useContentMapper(dir: string): Promise<void> {
   if (tsconfig !== null) {
     await fs.writeFile(file, JSON.stringify({ ...tsconfig, contentMappers: [CONTENT_MAPPER] }));
   }
-  await fs.mkdir(path.join(dir, "node_modules/@better-css-modules"), { recursive: true });
-  await fs.symlink(CORE, path.join(dir, "node_modules/@better-css-modules/core"), "dir");
+  await fs.mkdir(path.join(dir, "node_modules"), { recursive: true });
+  await fs.symlink(PACKAGE, path.join(dir, "node_modules/better-css-modules"), "dir");
 }

@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 
 const repo = path.resolve(import.meta.dirname, "..");
-const PACKAGES = ["core", "cli", "vite", "turbopack"];
+const PACKAGES = ["better-css-modules", "vite", "turbopack"];
 // Files a published package needs that no field of its package.json names.
 const REQUIRED = { turbopack: ["dist/loader.mjs"] };
 
@@ -76,10 +76,10 @@ for (const name of PACKAGES) {
 }
 if (problems.length > 0) fail();
 
-// 2. Install them into projects outside the workspace, one for the CLI and
-// one for each integration with only its own bundler, so that a package
-// leaning on another bundler fails as it would for a consumer of one. The
-// overrides point every @better-css-modules package at its tarball, so a
+// 2. Install them into projects outside the workspace, one for the main
+// package alone and one for each integration with only its own bundler, so
+// that a package leaning on another bundler fails as it would for a consumer
+// of one. The overrides point every package at its tarball, so a
 // dependency on one that is not published fails the install as it would from
 // the registry, and without hoisting, an import of a package that a manifest
 // does not declare fails too.
@@ -91,12 +91,15 @@ const releaseAgeExclude =
     .match(/^minimumReleaseAgeExclude:\n(?: {2}- .*\n)*/m)?.[0]
     .trimEnd()
     .split("\n") ?? [];
-const core = JSON.parse(fs.readFileSync(path.join(repo, "packages/core/package.json"), "utf-8"));
+const { devDependencies } = JSON.parse(
+  fs.readFileSync(path.join(repo, "packages/better-css-modules/package.json"), "utf-8"),
+);
 
-/** Install `@better-css-modules/core` and `name` with the peers they declare into a new project. */
-function install(name) {
-  const project = path.join(temp, name);
-  const packages = ["@better-css-modules/core", `@better-css-modules/${name}`];
+/** Install `better-css-modules` and an integration, with the peers they declare, into a new project. */
+function install(integration) {
+  const project = path.join(temp, integration ?? "main");
+  const packages = ["better-css-modules"];
+  if (integration) packages.push(`@better-css-modules/${integration}`);
   write(
     project,
     "package.json",
@@ -107,7 +110,7 @@ function install(name) {
       dependencies: {
         ...Object.fromEntries(packages.map((p) => [p, tarball(project, p)])),
         ...Object.assign({}, ...packages.map((p) => packed[p].manifest.peerDependencies)),
-        "@types/node": core.devDependencies["@types/node"],
+        "@types/node": devDependencies["@types/node"],
         typescript: root.devDependencies.typescript,
       },
     }),
@@ -134,7 +137,7 @@ function writeProject(project) {
   write(
     project,
     "better-css-modules.config.mjs",
-    'import { defineConfig } from "@better-css-modules/core";\n\nexport default defineConfig({ globalCss: ["./src/global.css"], layer: "components" });\n',
+    'import { defineConfig } from "better-css-modules";\n\nexport default defineConfig({ globalCss: ["./src/global.css"], layer: "components" });\n',
   );
   write(
     project,
@@ -153,7 +156,7 @@ function writeProject(project) {
     JSON.stringify({
       compilerOptions: { strict: true, module: "preserve", target: "es2023", noEmit: true },
       include: ["src"],
-      contentMappers: [{ package: "@better-css-modules/core" }],
+      contentMappers: [{ package: "better-css-modules" }],
     }),
   );
 }
@@ -202,38 +205,33 @@ function node(project, source) {
   run("node", ["imports.mjs"], project);
 }
 
-// 3. Run the CLI, import every entry of core and type-check code that uses it.
-const cli = install("cli");
-writeProject(cli);
-typeCheckSources(cli);
-const bin = path.join(cli, "node_modules/.bin/better-css-modules");
-const version = run(bin, ["--version"], cli).trim();
-if (
-  !version.startsWith(`better-css-modules/${packed["@better-css-modules/cli"].manifest.version} `)
-) {
+// 3. Run the CLI, import every entry of the main package and type-check code that uses it.
+const main = install();
+writeProject(main);
+typeCheckSources(main);
+const bin = path.join(main, "node_modules/.bin/better-css-modules");
+const version = run(bin, ["--version"], main).trim();
+if (!version.startsWith(`better-css-modules/${packed["better-css-modules"].manifest.version} `)) {
   problems.push(`better-css-modules --version printed "${version}"`);
 }
-run(bin, ["check"], cli);
+run(bin, ["check"], main);
 node(
-  cli,
+  main,
   `import assert from "node:assert/strict";
-import * as core from "@better-css-modules/core";
-import * as internal from "@better-css-modules/core/internal";
+import * as entry from "better-css-modules";
+import * as internal from "better-css-modules/internal";
 
-assert.equal(typeof core.defineConfig, "function");
+assert.equal(typeof entry.defineConfig, "function");
 assert.equal(typeof internal.createLayerWrapper, "function");
 `,
 );
 typeCheck(
-  cli,
-  `import { defineConfig } from "@better-css-modules/core";
-import { check, createLayerWrapper, loadConfig, type Diagnostic } from "@better-css-modules/core/internal";
+  main,
+  `import { defineConfig } from "better-css-modules";
+import { createLayerWrapper, loadConfig } from "better-css-modules/internal";
 
 defineConfig({ layer: "components" });
-const config = await loadConfig({ config: "better-css-modules.config.mjs" });
-const diagnostics: Diagnostic[] = (await check(config)).diagnostics;
-createLayerWrapper(config);
-export { diagnostics };
+createLayerWrapper(await loadConfig({ config: "better-css-modules.config.mjs" }));
 `,
 );
 

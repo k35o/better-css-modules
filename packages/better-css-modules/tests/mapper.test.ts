@@ -9,7 +9,7 @@ const TSC = path.join(
   path.dirname(createRequire(import.meta.url).resolve("typescript/package.json")),
   "bin/tsc",
 );
-const CORE = path.resolve(import.meta.dirname, "..");
+const PACKAGE = path.resolve(import.meta.dirname, "..");
 const created: string[] = [];
 
 const tsconfig = JSON.stringify({
@@ -20,7 +20,7 @@ const tsconfig = JSON.stringify({
     module: "esnext",
     moduleResolution: "bundler",
   },
-  contentMappers: [{ package: "@better-css-modules/core" }],
+  contentMappers: [{ package: "better-css-modules" }],
   include: ["src"],
 });
 
@@ -32,8 +32,8 @@ async function project(files: Record<string, string>): Promise<string> {
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, content, "utf-8");
   }
-  await fs.mkdir(path.join(dir, "node_modules/@better-css-modules"), { recursive: true });
-  await fs.symlink(CORE, path.join(dir, "node_modules/@better-css-modules/core"), "dir");
+  await fs.mkdir(path.join(dir, "node_modules"), { recursive: true });
+  await fs.symlink(PACKAGE, path.join(dir, "node_modules/better-css-modules"), "dir");
   return dir;
 }
 

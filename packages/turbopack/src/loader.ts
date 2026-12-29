@@ -1,4 +1,4 @@
-import { createLayerWrapper, type LayerConfig } from "@better-css-modules/core/internal";
+import { createLayerWrapper, type LayerConfig } from "better-css-modules/internal";
 
 /**
  * The part of the resolved config the loader reads. `withBetterCssModules`

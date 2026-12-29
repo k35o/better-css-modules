@@ -1,14 +1,10 @@
 #!/usr/bin/env node
 import cac from "cac";
-import {
-  check,
-  ConfigError,
-  exportTokens,
-  formatDiagnostic,
-  formatGitHubAnnotation,
-  loadConfig,
-} from "@better-css-modules/core/internal";
 import pkg from "../package.json" with { type: "json" };
+import { check } from "./check.js";
+import { ConfigError, loadConfig } from "./config.js";
+import { formatDiagnostic, formatGitHubAnnotation } from "./diagnostic.js";
+import { exportTokens } from "./dtcg.js";
 
 const cli = cac("better-css-modules");
 

@@ -1,7 +1,7 @@
 {
-  "name": "@better-css-modules/core",
+  "name": "better-css-modules",
   "version": "0.9.0",
-  "description": "Content mapper, unused-class detection, token checks and config for better-css-modules",
+  "description": "Types and design rules for CSS Modules",
   "keywords": [
     "css-modules",
     "design-tokens",
@@ -13,9 +13,13 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/k35o/better-css-modules.git",
-    "directory": "packages/core"
+    "directory": "packages/better-css-modules"
+  },
+  "bin": {
+    "better-css-modules": "./bin/better-css-modules.mjs"
   },
   "files": [
+    "bin",
     "dist"
   ],
   "type": "module",
@@ -36,6 +40,7 @@
   },
   "dependencies": {
     "@csstools/css-syntax-patches-for-csstree": "1.1.17",
+    "cac": "7.1.1",
     "css-tree": "3.2.1",
     "jiti": "2.7.0",
     "oxc-resolver": "11.25.0",

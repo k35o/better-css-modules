@@ -33,7 +33,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@better-css-modules/core": "workspace:*"
+    "better-css-modules": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "24.19.5",

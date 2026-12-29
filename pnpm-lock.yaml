@@ -216,12 +216,6 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
-      '@better-css-modules/cli':
-        specifier: workspace:*
-        version: link:../../packages/cli
-      '@better-css-modules/core':
-        specifier: workspace:*
-        version: link:../../packages/core
       '@better-css-modules/turbopack':
         specifier: workspace:*
         version: link:../../packages/turbopack
@@ -234,6 +228,9 @@ importers:
       '@types/react-dom':
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.4)
+      better-css-modules:
+        specifier: workspace:*
+        version: link:../../packages/better-css-modules
       postcss:
         specifier: 8.5.35
         version: 8.5.35
@@ -253,12 +250,6 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
-      '@better-css-modules/cli':
-        specifier: workspace:*
-        version: link:../../packages/cli
-      '@better-css-modules/core':
-        specifier: workspace:*
-        version: link:../../packages/core
       '@better-css-modules/vite':
         specifier: workspace:*
         version: link:../../packages/vite
@@ -274,6 +265,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: 6.3.1
         version: 6.3.1(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@24.19.5)(jiti@2.7.0)(typescript@7.1.2))
+      better-css-modules:
+        specifier: workspace:*
+        version: link:../../packages/better-css-modules
       postcss:
         specifier: 8.5.35
         version: 8.5.35
@@ -287,24 +281,14 @@ importers:
         specifier: 'catalog:'
         version: 1.11.1(@types/node@24.19.5)(@vitest/ui@5.1.2)(jiti@2.7.0)(typescript@7.1.2)
 
-  packages/cli:
-    dependencies:
-      '@better-css-modules/core':
-        specifier: workspace:*
-        version: link:../core
-      cac:
-        specifier: 7.1.1
-        version: 7.1.1
-    devDependencies:
-      '@types/node':
-        specifier: 24.19.5
-        version: 24.19.5
-
-  packages/core:
+  packages/better-css-modules:
     dependencies:
       '@csstools/css-syntax-patches-for-csstree':
         specifier: 1.1.17
         version: 1.1.17(css-tree@3.2.1)
+      cac:
+        specifier: 7.1.1
+        version: 7.1.1
       css-tree:
         specifier: 3.2.1
         version: 3.2.1
@@ -348,9 +332,9 @@ importers:
 
   packages/turbopack:
     dependencies:
-      '@better-css-modules/core':
+      better-css-modules:
         specifier: workspace:*
-        version: link:../core
+        version: link:../better-css-modules
     devDependencies:
       '@types/node':
         specifier: 24.19.5
@@ -361,9 +345,9 @@ importers:
 
   packages/vite:
     dependencies:
-      '@better-css-modules/core':
+      better-css-modules:
         specifier: workspace:*
-        version: link:../core
+        version: link:../better-css-modules
     devDependencies:
       '@types/node':
         specifier: 24.19.5
