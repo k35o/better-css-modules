@@ -54,6 +54,10 @@
     - rules-config
     - typescript-7-peer
     - vite-and-turbopack-only
+"@better-css-modules/cli@0.9.0":
+  dir: packages/cli
+  intents:
+    - github-absolute-paths
 "@better-css-modules/core@0.1.3":
   dir: packages/core
   intents:
@@ -235,6 +239,11 @@
     - rules-config
     - typescript-7-peer
     - vite-and-turbopack-only
+"@better-css-modules/vite@0.9.0":
+  dir: packages/vite
+  intents:
+    - vite-css-queries
+    - vite-missing-config
 "@better-css-modules/webpack@0.2.0":
   dir: packages/webpack
   intents:

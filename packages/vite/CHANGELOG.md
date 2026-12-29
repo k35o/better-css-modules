@@ -1,5 +1,18 @@
 # @better-css-modules/vite
 
+## 0.9.0
+
+### Minor Changes
+
+- The plugin stops the build when the working directory has no `better-css-modules.config.*` and the `config` option names no file. It used to go on with the defaults, which name no layer, and left every module out of the layer without a word. Run Vite where the config is, or name the file: `betterCssModules({ config: "apps/web/better-css-modules.config.ts" })`.
+
+### Patch Changes
+
+- A CSS Modules file asked for with a query is put in the layer too: `?inline`, and `?direct`, which is how Vite's dev server answers a `<link>`. These used to reach the page outside the layer, so in dev a module could win over a later layer it loses to in the build. `?raw` still gives the file as written.
+
+- Updated dependencies:
+  - @better-css-modules/core@0.9.0
+
 ## 0.8.0
 
 ### Minor Changes
