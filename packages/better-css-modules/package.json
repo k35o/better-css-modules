@@ -43,7 +43,7 @@
     "cac": "7.1.1",
     "css-tree": "3.2.1",
     "jiti": "2.7.0",
-    "oxc-resolver": "11.25.0",
+    "oxc-resolver": "11.25.1",
     "picomatch": "4.0.7",
     "postcss": "8.5.35",
     "tinyglobby": "0.2.17"
