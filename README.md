@@ -328,7 +328,11 @@ declare const styles: {
 export default styles;
 ```
 
-Each key maps back to the selector where the stylesheet first declares it, so go-to-definition on `styles.container` opens the stylesheet at `.container`. Every `.module.css` TypeScript reads gets its type, whatever `include` says: the content mapper reads no config. A stylesheet that does not parse reads as a module without keys; `check` and the bundlers say why. The content mapper never reports a diagnostic of its own: after one, tsc would report no type error anywhere in the program.
+Each key maps back to the selector where the stylesheet first declares it, so go-to-definition on `styles.container` opens the stylesheet at `.container`.
+
+Renaming a key in TypeScript renames it everywhere its stylesheet writes it: in every selector, in `@keyframes` and `animation`, and in `composes`. Two places keep the old name: a `composes … from` in another stylesheet, and a name the stylesheet escapes (`.sm\:hidden`).
+
+Every `.module.css` TypeScript reads gets its type, whatever `include` says: the content mapper reads no config. A stylesheet that does not parse reads as a module without keys; `check` and the bundlers say why. The content mapper never reports a diagnostic of its own: after one, tsc would report no type error anywhere in the program.
 
 ### What the type contains
 

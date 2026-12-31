@@ -552,7 +552,12 @@ function linkCssReferences(
           : resolve(analysis.file, composes.from.specifier);
       if (!to || !byPath.has(to)) continue;
       if (to !== analysis.file) usage.get(to)!.importers.add(analysis.file);
-      edges.push({ from: analysis.file, className, to, names: composes.names });
+      edges.push({
+        from: analysis.file,
+        className,
+        to,
+        names: composes.names.map(({ name }) => name),
+      });
     }
   }
   let changed = true;

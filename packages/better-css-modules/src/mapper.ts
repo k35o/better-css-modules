@@ -7,7 +7,7 @@ interface TransformParams {
   content: string;
 }
 
-const EMPTY = { exportNames: [], classes: [], identifiers: [] };
+const EMPTY = { exportNames: [], classes: [], identifiers: [], composes: [] };
 
 const handlers: Record<string, (params: never) => unknown> = {
   initialize: () => ({ positionEncoding: "utf-16", diagnosticSource: "better-css-modules" }),
