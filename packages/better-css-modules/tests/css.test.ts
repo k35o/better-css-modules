@@ -73,9 +73,13 @@ describe("analyzeCss: composes", () => {
   it("records local, file and global composition", () => {
     const css = `.base {}\n.ext { composes: base; }\n.x { composes: a b from './b.module.css'; }\n.y { composes: dark from global; }`;
     expect(analyzeCss(css, FILE).composes).toMatchObject([
-      { className: "ext", names: ["base"], from: { kind: "local" } },
-      { className: "x", names: ["a", "b"], from: { kind: "file", specifier: "./b.module.css" } },
-      { className: "y", names: ["dark"], from: { kind: "global" } },
+      { className: "ext", names: [{ name: "base" }], from: { kind: "local" } },
+      {
+        className: "x",
+        names: [{ name: "a" }, { name: "b" }],
+        from: { kind: "file", specifier: "./b.module.css" },
+      },
+      { className: "y", names: [{ name: "dark" }], from: { kind: "global" } },
     ]);
   });
 
@@ -84,7 +88,7 @@ describe("analyzeCss: composes", () => {
     expect(analysis.composes).toMatchObject([
       {
         className: null,
-        names: ["c"],
+        names: [{ name: "c" }],
         from: { kind: "file", specifier: "./c.module.css" },
         range: { start: { line: 1, column: 9 } },
       },
@@ -105,7 +109,9 @@ describe("analyzeCss: composes", () => {
   it("accepts :local(.a) as the composing class and decodes composed names", () => {
     const analysis = analyzeCss(":local(.a) { composes: w-1\\/2 sm\\:hidden; }", FILE);
     expect(analysis.diagnostics).toEqual([]);
-    expect(analysis.composes).toMatchObject([{ className: "a", names: ["w-1/2", "sm:hidden"] }]);
+    expect(analysis.composes).toMatchObject([
+      { className: "a", names: [{ name: "w-1/2" }, { name: "sm:hidden" }] },
+    ]);
   });
 });
 
@@ -116,7 +122,11 @@ describe("analyzeCss: scoped identifiers", () => {
     expect(analyzeCss(css, FILE).identifiers).toMatchObject([
       { name: "hero", kind: "id", range: { start: { line: 1, column: 1 } } },
       { name: "fade", kind: "keyframes", range: { start: { line: 3, column: 3 } } },
-      { name: "fade", kind: "animation", range: { start: { line: 4, column: 6 } } },
+      {
+        name: "fade",
+        kind: "animation",
+        range: { start: { line: 4, column: 17 }, end: { line: 4, column: 21 } },
+      },
       { name: "card", kind: "view-transition-class", range: { start: { line: 5, column: 23 } } },
     ]);
   });

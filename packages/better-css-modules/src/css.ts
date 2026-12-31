@@ -53,8 +53,8 @@ interface ComposesDeclaration {
    * bundlers in a rule of any other selector.
    */
   className: string | null;
-  /** Composed class names. */
-  names: string[];
+  /** Composed class names, each where the declaration writes it. */
+  names: { name: string; range: SourceRange }[];
   from: ComposesSource;
   range: SourceRange;
 }
@@ -425,14 +425,17 @@ function collectScopePrelude(atRule: AtRule, local: boolean, collector: Collecto
 }
 
 function collectKeyframesName(atRule: AtRule, collector: Collector): void {
-  const name = atRule.params.trim().replace(/^(["'])(.*)\1$/s, "$2");
+  const params = atRule.params.trim();
+  const quoted = /^(["'])(.*)\1$/s.exec(params);
+  const name = quoted ? quoted[2] : params;
   // `@keyframes :global(x)` is a bundler-specific escape hatch; leave it alone.
   if (name === "" || name.startsWith(":")) return;
-  const start = paramsStart(atRule);
+  const { line, column } = paramsStart(atRule);
+  const start = { line, column: quoted ? column + 1 : column };
   collector.identifiers.push({
     name: ident.decode(name),
     kind: "keyframes",
-    range: { start, end: { line: start.line, column: start.column + atRule.params.length } },
+    range: { start, end: { line, column: start.column + name.length } },
   });
 }
 
@@ -443,13 +446,19 @@ function collectKeyframesName(atRule: AtRule, collector: Collector): void {
 function visitDeclaration(declaration: Declaration, collector: Collector): void {
   const property = declaration.prop.toLowerCase();
   if (!ANIMATION_PROPERTIES.has(property)) return;
+  const start = valueStart(declaration);
+  if (!start) return;
   let value: CssTree.CssNode;
   try {
-    value = parse(declaration.value, { context: "value", positions: true });
+    value = parse(rawValue(declaration), {
+      context: "value",
+      positions: true,
+      line: start.line,
+      column: start.column,
+    });
   } catch {
     return;
   }
-  const range = rangeOfNode(declaration);
   const match = lexer.matchProperty(property, value);
   // The grammar tells keyframes names apart from keywords such as `ease`. It
   // cannot be applied to values with var(); bundlers then take every identifier
@@ -461,8 +470,12 @@ function visitDeclaration(declaration: Declaration, collector: Collector): void 
     enter(node: CssTree.CssNode) {
       // Arguments of var() and other functions are never animation names.
       if (node.type === "Function") return walk.skip;
-      if (node.type === "Identifier" && isName(node)) {
-        collector.identifiers.push({ name: ident.decode(node.name), kind: "animation", range });
+      if (node.type === "Identifier" && node.loc && isName(node)) {
+        collector.identifiers.push({
+          name: ident.decode(node.name),
+          kind: "animation",
+          range: rangeOf(node.loc),
+        });
       }
     },
   });
@@ -480,15 +493,13 @@ function collectComposes(
   collector: Collector,
 ): void {
   const range = rangeOfNode(declaration);
-  const value = declaration.value.trim();
+  const value = rawValue(declaration).replace(/\/\*.*?\*\//gs, (comment) =>
+    " ".repeat(comment.length),
+  );
   const imported = /^(.+?)\s+from\s+(.+)$/s.exec(value);
+  const names = namesIn(imported ? imported[1] : value, declaration);
   if (!imported) {
-    collector.composes.push({
-      className,
-      names: splitNames(value),
-      from: { kind: "local" },
-      range,
-    });
+    collector.composes.push({ className, names, from: { kind: "local" }, range });
     return;
   }
   const specifier = imported[2].trim();
@@ -496,14 +507,27 @@ function collectComposes(
     specifier === "global"
       ? { kind: "global" }
       : { kind: "file", specifier: specifier.replace(/^(["'])(.*)\1$/s, "$2") };
-  collector.composes.push({ className, names: splitNames(imported[1]), from, range });
+  collector.composes.push({ className, names, from, range });
 }
 
-function splitNames(text: string): string[] {
-  return text
-    .split(/[\s,]+/)
-    .filter(Boolean)
-    .map((name) => ident.decode(name));
+/** The class names in `text`, with which the value of the declaration starts. */
+function namesIn(text: string, declaration: Declaration): ComposesDeclaration["names"] {
+  const start = valueStart(declaration);
+  const input = declaration.source?.input;
+  if (!start || !input) return [];
+  const positionAt = (index: number): SourcePosition => {
+    const { line, col } = input.fromOffset(start.offset + index)!;
+    return { line, column: col };
+  };
+  return [...text.matchAll(/[^\s,]+/g)].map(({ 0: name, index }) => ({
+    name: ident.decode(name),
+    range: { start: positionAt(index), end: positionAt(index + name.length) },
+  }));
+}
+
+/** postcss strips comments from `value`; the raw text keeps positions exact. */
+function rawValue(declaration: Declaration): string {
+  return declaration.raws.value?.raw ?? declaration.value;
 }
 
 function startOf(node: Node): SourcePosition {
