@@ -54,10 +54,17 @@ Without the flag, tsc stops with `TS18068: Content mappers require the '--runExt
 
 Other tools that open the tsconfig ask for the same permission in their own way:
 
-- **Type-aware lint in Vite+** (`vp check`, `vp lint`) runs oxc's tsrs, which reports a tsconfig with `contentMappers` as invalid unless `TSRS_LINT_RUN_EXTERNAL_CODE` is `1`. Set it in `vite.config.ts`, which every `vp check` reads:
+- **Type-aware lint in Vite+** (`vp check`, `vp lint`) runs oxc's tsrs, which reports a tsconfig with `contentMappers` as invalid unless `TSRS_LINT_RUN_EXTERNAL_CODE` is `1`. Set it before the command, in the scripts of `package.json`:
 
-  ```ts
-  process.env.TSRS_LINT_RUN_EXTERNAL_CODE ??= "1";
+  ```json
+  "check": "TSRS_LINT_RUN_EXTERNAL_CODE=1 vp check",
+  "lint": "TSRS_LINT_RUN_EXTERNAL_CODE=1 vp lint"
+  ```
+
+  When `staged` runs one of them before a commit, set it in `.vite-hooks/pre-commit`, because a command under `staged` cannot start with a variable:
+
+  ```sh
+  TSRS_LINT_RUN_EXTERNAL_CODE=1 vp staged
   ```
 
 - **Declarations from tsdown** (`vp pack`, or tsdown itself) stop at `` Content mappers require `tsgo.runExternalCode: true` `` when TypeScript Go emits them. Pass it with the `dts` options, under `pack` in `vite.config.ts`:
