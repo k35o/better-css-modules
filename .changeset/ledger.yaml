@@ -278,3 +278,7 @@ better-css-modules@0.10.0:
   dir: packages/better-css-modules
   intents:
     - single-package
+better-css-modules@0.10.1:
+  dir: packages/better-css-modules
+  intents:
+    - rename-everywhere
